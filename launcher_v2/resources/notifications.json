@@ -1,7 +1,21 @@
 {
-  "version": "2.1.9",
-  "updated_at": "2026-11-28",
+  "version": "2.1.10",
+  "updated_at": "2026-11-30",
   "announcements": [
+    {
+      "id": "NOTIF-051",
+      "date": "2026-11-30",
+      "title": "Bản cập nhật v2.1.10: Sửa lỗi tạo lối tắt Chơi Stella VH trên Windows",
+      "type": "release",
+      "content": "PC Launcher v2.1.10 sửa lỗi không tạo được lối tắt \"Chơi Stella VH\" ngoài Desktop trên Windows dùng bảng mã tiếng Anh mặc định (CP1252, lỗi tên tệp Ch?i Stella VH.lnk và mã XML CLIXML). Cơ chế mới tạo lối tắt trực tiếp bằng Windows Unicode COM (IShellLinkW), giữ đúng tên tiếng Việt và hiển thị thông báo lỗi gọn rõ nếu Desktop bị chặn quyền ghi. Mở launcher để tự động cập nhật trực tiếp; bản dịch game và APK Android v2.1.10 giữ nguyên."
+    },
+    {
+      "id": "NOTIF-050",
+      "date": "2026-11-28",
+      "title": "Bản cập nhật Android v2.1.10: Gỡ hoàn toàn quyền Trợ năng",
+      "type": "release",
+      "content": "Launcher Android v2.1.10 gỡ hoàn toàn dịch vụ Trợ năng, quyền Hiển thị nổi và các nút yêu cầu cấp quyền này. Hãy mở game bằng lối tắt Chơi Stella VH để launcher kiểm tra cập nhật Yostar trước khi vào game; thông báo cập nhật nền và Local ADB khi cài hoặc khôi phục vẫn được giữ. Mở launcher để nhận cập nhật; bản dịch game giữ nguyên."
+    },
     {
       "id": "NOTIF-049",
       "date": "2026-11-28",

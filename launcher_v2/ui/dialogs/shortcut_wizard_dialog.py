@@ -510,7 +510,7 @@ class ShortcutWizardDialog(PorcelainDialog):
         self.step3_err_banner = AccentBannerStrip(
             "Không tự ghi được lên Desktop",
             "",
-            tone="error",
+            tone="danger",
             icon_path="game/zs_stage_warning_icon_s.png",
             asset_renderer=self._renderer,
             parent=self.step3_widget,
@@ -751,7 +751,7 @@ class ShortcutWizardDialog(PorcelainDialog):
                     "Không tự ghi được lên Desktop",
                     self._create_error_msg
                     + "\n(Kiểm tra quyền ghi Desktop / Controlled Folder Access, hoặc bấm 'Để sau' để vào Launcher.)",
-                    tone="error",
+                    tone="danger",
                 )
                 self.step3_err_banner.setVisible(True)
             else:

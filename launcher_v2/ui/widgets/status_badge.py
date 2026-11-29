@@ -189,7 +189,7 @@ class AccentBannerStrip(QFrame):
             return p.OK_TINT, p.OK_ACCENT, p.OK_BORDER, p.OK_TEXT, p.OK_SUB
         if self._tone == "warn":
             return p.WARN_TINT, p.WARN_ACCENT, p.WARN_BORDER, p.WARN_STRONG, p.WARN_TEXT
-        if self._tone == "danger":
+        if self._tone in ("danger", "error"):
             return "#FFF1F2", p.CORAL_DANGER, "#FECDD3", p.DANGER_TEXT, p.SLATE_BODY
         return p.ICE_ROW_ALT, p.CYAN_ACCENT, p.HAIRLINE, p.NAVY_TEXT, p.SLATE_BODY
 
