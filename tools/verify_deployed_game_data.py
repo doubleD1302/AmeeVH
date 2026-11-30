@@ -81,9 +81,9 @@ EXPECTED_ITEMS = {
     "Item.11103.1": "Mảnh Ghép 1/365 Của Cậu",
     "Item.11205.1": "Phút Thảnh Thơi Bên Cậu",
     "Item.1030.2": "Dùng để kích hoạt Thiên phú Tuần Du Giả.",
-    "Item.514908.1": "Đòn Đánh Hiểm Độc",
-    "Item.513913.1": "Lướt Quét Thần Tốc",
-    "Item.514906.1": "Tuyệt Không Khoan Nhượng",
+    "Item.514908.1": "Slanderous Strike",
+    "Item.513913.1": "Sweep Dash",
+    "Item.514906.1": "No Safeword",
 }
 
 EXPECTED_CHARGET = {
@@ -371,6 +371,16 @@ def main():
 
     golden_data_hash = get_hash(dist_data)
     print(f"Golden data.arcx size: {dist_data.stat().st_size:,} | SHA: {golden_data_hash}")
+
+    # Tên skill/tiềm năng và tên client gửi lên máy chủ phải giữ bản EN gốc
+    from tools.keep_en_names import DEFAULT_OFFICIAL, find_problems, read_tables
+    fixes, errors = find_problems(read_tables(dist_data), read_tables(DEFAULT_OFFICIAL))
+    if fixes or errors:
+        raise AssertionError(
+            f"EN-name regression in {dist_data}: {sum(map(len, fixes.values()))} values, {errors}. "
+            "Run: python tools/keep_en_names.py --apply"
+        )
+    print("  [PASS] Skill/potential/server-submitted names are official EN.")
 
     targets_data = [
         Path(r"c:\YostarGames\StellaSora_EN\Persistent_Store\Tables\data.arcx"),
