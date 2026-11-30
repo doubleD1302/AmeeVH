@@ -4,6 +4,15 @@
  * hỗ trợ đa nền tảng PC & Android, khay thêm thuật ngữ mới và tìm kiếm tức thì.
  */
 
+let glossaryEditTarget = null;
+const glossaryRenderTerms = new Map();
+const GLOSSARY_PAGE_SIZE = 120;
+let glossaryVisibleLimit = GLOSSARY_PAGE_SIZE;
+
+function glossaryTermKey(term) {
+    return `${term.id || ""}::${term.en || ""}::${term.vi || ""}`;
+}
+
 function updateGlossaryCountBadge() {
     const badge = document.getElementById("glossaryTotalBadge");
     if (badge) {
@@ -52,8 +61,9 @@ function renderGlossarySuggestions(enText) {
     matches.forEach(item => {
         const chip = document.createElement("div");
         chip.className = "glossary-suggestion-chip";
-        
-        let tooltip = `[${item.category}] ${item.en} ➔ ${item.vi}`;
+        const grp = getGlossaryGroupById(glossaryGroupOf(item, allGlossaryTerms));
+        const grpName = grp ? grp.label : (item.category || "Thuật ngữ");
+        let tooltip = `[${grpName}] ${item.en} ➔ ${item.vi}`;
         if (item.notes) tooltip += `\n(${item.notes})`;
         chip.title = tooltip;
 
@@ -78,6 +88,7 @@ function renderGlossarySuggestions(enText) {
 function openGlossaryModal() {
     const modal = document.getElementById("glossaryModal");
     if (!modal) return;
+    glossaryVisibleLimit = GLOSSARY_PAGE_SIZE;
     modal.classList.add("open");
     renderGlossaryCategories();
     renderGlossaryList();
@@ -96,6 +107,7 @@ function openGlossaryModal() {
 function closeGlossaryModal() {
     const modal = document.getElementById("glossaryModal");
     if (modal) modal.classList.remove("open");
+    closeGlossaryFilterMenu(false);
     toggleAddTermDrawer(false);
 }
 
@@ -120,6 +132,7 @@ function toggleAddTermDrawer(forceState) {
     const shouldOpen = forceState !== undefined ? forceState : !isOpen;
 
     if (shouldOpen) {
+        if (!glossaryEditTarget) resetGlossaryTermForm();
         drawer.style.display = "block";
         requestAnimationFrame(() => {
             drawer.classList.add("open");
@@ -140,6 +153,56 @@ function toggleAddTermDrawer(forceState) {
     }
 }
 
+function resetGlossaryTermForm() {
+    glossaryEditTarget = null;
+    const title = document.getElementById("addTermDrawerTitle");
+    const submit = document.getElementById("btnSubmitAddTerm");
+    const en = document.getElementById("inputTermEn");
+    const vi = document.getElementById("inputTermVi");
+    const notes = document.getElementById("inputTermNotes");
+    const canLiveSync = typeof Collaboration !== "undefined" && (Collaboration.canModerate || Collaboration.canReview);
+    if (title) title.textContent = canLiveSync ? "THÊM THUẬT NGỮ MỚI · TỰ ĐỘNG ĐỒNG BỘ TRẠMVH" : "THÊM THUẬT NGỮ MỚI · LƯU TRÊN MÁY";
+    if (submit) submit.querySelector(".btn-submit-text").textContent = "Lưu thuật ngữ";
+    if (en) en.value = "";
+    if (vi) vi.value = "";
+    if (notes) notes.value = "";
+    const category = document.getElementById("selectTermCategory");
+    if (category) category.value = getGlossaryGroupById(GLOSSARY_DEFAULT_GROUP).label;
+}
+
+function openGlossaryEdit(term) {
+    if (!term) return;
+    glossaryEditTarget = { ...term };
+    const drawer = document.getElementById("addTermDrawer");
+    if (!drawer) return;
+    drawer.style.display = "block";
+    requestAnimationFrame(() => drawer.classList.add("open"));
+    const title = document.getElementById("addTermDrawerTitle");
+    const submit = document.getElementById("btnSubmitAddTerm");
+    const en = document.getElementById("inputTermEn");
+    const vi = document.getElementById("inputTermVi");
+    const category = document.getElementById("selectTermCategory");
+    const notes = document.getElementById("inputTermNotes");
+    const canLiveSync = typeof Collaboration !== "undefined" && (Collaboration.canModerate || Collaboration.canReview);
+    if (title) title.textContent = canLiveSync ? "CHỈNH SỬA THUẬT NGỮ · TỰ ĐỘNG ĐỒNG BỘ TRẠMVH" : "CHỈNH SỬA THUẬT NGỮ · LƯU TRÊN MÁY";
+    if (submit) submit.querySelector(".btn-submit-text").textContent = "Lưu chỉnh sửa";
+    if (en) en.value = term.en || "";
+    if (vi) vi.value = term.vi || "";
+    if (category) {
+        const group = getGlossaryGroupById(glossaryGroupOf(term, allGlossaryTerms));
+        category.value = group ? group.label : getGlossaryGroupById(GLOSSARY_DEFAULT_GROUP).label;
+    }
+    if (notes) notes.value = term.notes || "";
+    const btn = document.getElementById("btnOpenAddTerm");
+    if (btn) btn.classList.add("active");
+    setTimeout(() => en?.focus(), 100);
+}
+
+function openGlossaryEditByKey(encodedKey) {
+    const term = glossaryRenderTerms.get(decodeURIComponent(encodedKey || ""));
+    if (term) openGlossaryEdit(term);
+}
+
 /**
  * Gửi form thêm thuật ngữ mới
  */
@@ -152,7 +215,7 @@ async function submitAddTermForm() {
 
     const en = inputEn ? inputEn.value.trim() : "";
     const vi = inputVi ? inputVi.value.trim() : "";
-    const category = selectCat ? selectCat.value.trim() : "Chung";
+    const category = selectCat ? selectCat.value.trim() : getGlossaryGroupById(GLOSSARY_DEFAULT_GROUP).label;
     const notes = inputNotes ? inputNotes.value.trim() : "";
 
     if (!en || !vi) {
@@ -168,17 +231,14 @@ async function submitAddTermForm() {
     }
 
     try {
-        await addGlossaryTerm({
-            en: en,
-            vi: vi,
-            category: category,
-            notes: notes
-        });
+        if (glossaryEditTarget) {
+            await updateGlossaryTerm({ id: glossaryEditTarget.id, previous_en: glossaryEditTarget.en, en, vi, category, notes });
+        } else {
+            await addGlossaryTerm({ en, vi, category, notes });
+        }
 
         // Reset form và đóng ngăn kéo
-        if (inputEn) inputEn.value = "";
-        if (inputVi) inputVi.value = "";
-        if (inputNotes) inputNotes.value = "";
+        resetGlossaryTermForm();
         toggleAddTermDrawer(false);
 
         // Đặt từ khóa tìm kiếm vào thuật ngữ vừa thêm để người dùng nhìn thấy ngay
@@ -198,65 +258,209 @@ async function submitAddTermForm() {
 }
 
 /**
- * Render thanh lọc danh mục
+ * Render menu "Bộ lọc", thanh chip lọc nhanh và thanh mô tả trạng thái lọc (với số lượng động theo từ khóa)
  */
 function renderGlossaryCategories() {
-    const tray = document.getElementById("glossaryCatPills");
-    if (!tray) return;
+    const menu = document.getElementById("glossaryFilterMenu");
+    const btn = document.getElementById("glossaryFilterBtn");
+    const bar = document.getElementById("glossaryFilterBar");
+    const statusBar = document.getElementById("glossaryFilterStatus");
+    if (!menu || !btn) return;
 
+    const matchedAll = searchGlossaryTerms(glossarySearchTerm, "ALL");
     const counts = {};
-    allGlossaryTerms.forEach(t => {
-        const cat = t.category || "Chung";
-        counts[cat] = (counts[cat] || 0) + 1;
+    matchedAll.forEach(t => {
+        const id = glossaryGroupOf(t, allGlossaryTerms);
+        counts[id] = (counts[id] || 0) + 1;
     });
 
-    const catList = [
-        { id: "ALL", label: `Tất cả (${allGlossaryTerms.length})` }
-    ];
-
-    const presetCats = [
-        "Cốt Truyện & Thế Giới",
-        "Chiến Đấu & Kỹ Năng",
-        "Nhân Vật & Đại Từ",
-        "Quái Vật & Boss",
-        "Giao Diện & Hệ Thống",
-        "Địa Danh & Bản Đồ",
-        "Vật Phẩm & Trang Bị",
-        "Chung"
-    ];
-
-    presetCats.forEach(cat => {
-        if (counts[cat]) {
-            catList.push({ id: cat, label: `${cat} (${counts[cat]})` });
+    const items = [
+        {
+            id: "ALL",
+            label: "Tất cả nhóm",
+            shortLabel: "Tất cả",
+            labelEn: "All",
+            desc: "Hiển thị toàn bộ từ điển chuẩn",
+            count: matchedAll.length
         }
-    });
+    ].concat(getGlossaryGroups().map(g => ({
+        id: g.id,
+        label: g.label,
+        shortLabel: g.shortLabel || g.label,
+        labelEn: g.labelEn,
+        desc: g.desc || g.labelEn,
+        count: counts[g.id] || 0
+    })));
 
-    // Thêm các danh mục khác nếu có trong sheet
-    Object.keys(counts).forEach(c => {
-        if (!presetCats.includes(c) && c !== "ALL") {
-            catList.push({ id: c, label: `${c} (${counts[c]})` });
+    menu.innerHTML = items.map(c => {
+        const active = activeGlossaryCategory === c.id;
+        return `
+        <button type="button" role="menuitemradio" aria-checked="${active}"
+                class="glossary-filter-item pill-g-${c.id} ${active ? 'active' : ''} ${c.count === 0 ? 'is-empty' : ''}"
+                data-group="${c.id}" title="${escapeHtml(c.label + ' — ' + c.desc)}"
+                onclick="chooseGlossaryFilter('${c.id}')">
+            <span class="item-dot" aria-hidden="true"></span>
+            <span class="item-text">
+                <span class="item-label">${escapeHtml(c.label)}</span>
+                <span class="item-desc">${escapeHtml(c.desc)}</span>
+            </span>
+            <span class="item-count">${c.count}</span>
+            <span class="item-check" aria-hidden="true"></span>
+        </button>`;
+    }).join('');
+
+    if (bar) {
+        bar.innerHTML = items.map(c => {
+            const active = activeGlossaryCategory === c.id;
+            return `
+            <button type="button" role="tab" aria-selected="${active}"
+                    class="glossary-filter-chip pill-g-${c.id} ${active ? 'active' : ''} ${c.count === 0 ? 'is-empty' : ''}"
+                    data-group="${c.id}" title="${escapeHtml(c.label + ' — ' + c.desc)}"
+                    onclick="setGlossaryCategory('${c.id}')">
+                <span class="item-dot" aria-hidden="true"></span>
+                <span class="chip-label">${escapeHtml(c.shortLabel)}</span>
+                <span class="chip-count">${c.count}</span>
+            </button>`;
+        }).join('');
+    }
+
+    const current = items.find(c => c.id === activeGlossaryCategory && c.id !== "ALL") || null;
+    const value = document.getElementById("glossaryFilterValue");
+    const clear = document.getElementById("glossaryFilterClear");
+    btn.classList.toggle("has-filter", !!current);
+    btn.setAttribute("aria-label", current ? `Bộ lọc: ${current.label}` : "Bộ lọc");
+    if (value) {
+        value.className = "filter-btn-value" + (current ? ` pill-g-${current.id}` : "");
+        value.hidden = !current;
+        value.innerHTML = current
+            ? `<span class="item-dot" aria-hidden="true"></span><span class="value-text">${escapeHtml(current.shortLabel)}</span>`
+            : "";
+    }
+    if (clear) clear.hidden = !current;
+
+    if (statusBar) {
+        if (current || glossarySearchTerm) {
+            const activeCount = current ? current.count : matchedAll.length;
+            const titleText = current ? current.label : "Tìm kiếm toàn bộ từ điển";
+            const descText = current ? current.desc : `Đang lọc theo từ khóa "${glossarySearchTerm}"`;
+            statusBar.className = `glossary-filter-status pill-g-${current ? current.id : 'ALL'}`;
+            statusBar.hidden = false;
+            statusBar.innerHTML = `
+                <span class="status-dot" aria-hidden="true"></span>
+                <span class="status-info">
+                    <strong>${escapeHtml(titleText)}</strong>: ${escapeHtml(descText)}
+                    <span class="status-count">(${activeCount} mục)</span>
+                </span>
+                ${current ? `<button type="button" class="status-reset-btn" onclick="setGlossaryCategory('ALL')">Hiện tất cả</button>` : ''}
+            `;
+        } else {
+            statusBar.hidden = true;
+            statusBar.innerHTML = "";
         }
-    });
-
-    tray.innerHTML = catList.map(c => `
-        <button class="glossary-cat-pill ${activeGlossaryCategory === c.id ? 'active' : ''}" onclick="setGlossaryCategory('${c.id}')">
-            ${c.label}
-        </button>
-    `).join('');
+    }
 }
+
+function isGlossaryFilterMenuOpen() {
+    const menu = document.getElementById("glossaryFilterMenu");
+    return !!menu && !menu.hidden;
+}
+
+function openGlossaryFilterMenu() {
+    const menu = document.getElementById("glossaryFilterMenu");
+    const btn = document.getElementById("glossaryFilterBtn");
+    const box = document.getElementById("glossaryFilter");
+    if (!menu || !btn) return;
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    if (box) box.classList.add("open");
+    fitGlossaryFilterMenu(menu);
+    const target = menu.querySelector(".glossary-filter-item.active") || menu.querySelector(".glossary-filter-item");
+    if (target) target.focus({ preventScroll: true });
+}
+
+/** Giới hạn chiều cao menu theo khoảng trống còn lại trong khung từ điển (menu cuộn được). */
+function fitGlossaryFilterMenu(menu) {
+    const host = menu.closest(".glossary-modal-panel") || document.documentElement;
+    const space = host.getBoundingClientRect().bottom - menu.getBoundingClientRect().top - 14;
+    menu.style.maxHeight = `${Math.max(160, Math.floor(space))}px`;
+}
+
+function closeGlossaryFilterMenu(returnFocus) {
+    const menu = document.getElementById("glossaryFilterMenu");
+    const btn = document.getElementById("glossaryFilterBtn");
+    const box = document.getElementById("glossaryFilter");
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    if (btn) {
+        btn.setAttribute("aria-expanded", "false");
+        if (returnFocus) btn.focus({ preventScroll: true });
+    }
+    if (box) box.classList.remove("open");
+}
+
+function toggleGlossaryFilterMenu() {
+    if (isGlossaryFilterMenuOpen()) closeGlossaryFilterMenu(false);
+    else openGlossaryFilterMenu();
+}
+
+function chooseGlossaryFilter(id) {
+    setGlossaryCategory(id);
+    closeGlossaryFilterMenu(true);
+}
+
+// Đóng menu khi bấm ra ngoài; phím mũi tên / Esc trong menu.
+document.addEventListener("click", event => {
+    if (!isGlossaryFilterMenuOpen()) return;
+    const box = document.getElementById("glossaryFilter");
+    if (box && !box.contains(event.target)) closeGlossaryFilterMenu(false);
+});
+
+document.addEventListener("keydown", event => {
+    if (!isGlossaryFilterMenuOpen()) return;
+    const menu = document.getElementById("glossaryFilterMenu");
+    const items = Array.from(menu.querySelectorAll(".glossary-filter-item"));
+    const index = items.indexOf(document.activeElement);
+    if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeGlossaryFilterMenu(true);
+    } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        items[(index + 1) % items.length].focus({ preventScroll: true });
+    } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        items[(index - 1 + items.length) % items.length].focus({ preventScroll: true });
+    } else if (event.key === "Home") {
+        event.preventDefault();
+        items[0].focus({ preventScroll: true });
+    } else if (event.key === "End") {
+        event.preventDefault();
+        items[items.length - 1].focus({ preventScroll: true });
+    } else if (event.key === "Tab") {
+        closeGlossaryFilterMenu(false);
+    }
+}, true);
 
 function setGlossaryCategory(catId) {
     activeGlossaryCategory = catId;
+    glossaryVisibleLimit = GLOSSARY_PAGE_SIZE;
     renderGlossaryCategories();
+    renderGlossaryList();
+}
+
+function showMoreGlossaryTerms() {
+    glossaryVisibleLimit += GLOSSARY_PAGE_SIZE;
     renderGlossaryList();
 }
 
 function onGlossarySearch(val) {
     glossarySearchTerm = (val || "").trim();
+    glossaryVisibleLimit = GLOSSARY_PAGE_SIZE;
     const clearBtn = document.getElementById("glossarySearchClear");
     if (clearBtn) {
         clearBtn.style.display = glossarySearchTerm ? "flex" : "none";
     }
+    renderGlossaryCategories();
     renderGlossaryList();
 }
 
@@ -289,31 +493,40 @@ function renderGlossaryList() {
     }
 
     if (filtered.length === 0) {
+        const emptyAddLabel = glossarySearchTerm
+            ? `➕ Thêm "${escapeHtml(glossarySearchTerm)}" Vào Từ Điển`
+            : "➕ Thêm Thuật Ngữ Mới";
         container.innerHTML = `<div class="glossary-empty-state">
             <div class="empty-icon">${tramIcon("search")}</div>
-            <p class="empty-title">Không tìm thấy thuật ngữ phù hợp!</p>
+            <p class="empty-title">${activeGlossaryCategory !== "ALL" ? "Không có thuật ngữ nào trong nhóm này khớp với tìm kiếm!" : "Không tìm thấy thuật ngữ phù hợp!"}</p>
             <p class="empty-desc">
-                Bạn có thể thử tìm bằng từ tiếng Anh, tiếng Việt (có dấu hoặc không dấu), hoặc bấm <b>"+ Thêm Thuật Ngữ"</b> để đóng góp từ mới.
+                Bạn có thể thử tìm bằng từ tiếng Anh, tiếng Việt (có dấu hoặc không dấu), hoặc bấm <b>"+ Thêm Thuật Ngữ"</b> để lưu một mục mới trên máy.
             </p>
             <button class="btn-action-primary empty-add-btn" onclick="toggleAddTermDrawer(true)">
-                <span>➕ Thêm "${escapeHtml(glossarySearchTerm)}" Vào Từ Điển</span>
+                <span>${emptyAddLabel}</span>
             </button>
         </div>`;
         return;
     }
 
-    container.innerHTML = filtered.map(item => `
+    const visible = filtered.slice(0, glossaryVisibleLimit);
+    glossaryRenderTerms.clear();
+    visible.forEach(item => glossaryRenderTerms.set(glossaryTermKey(item), item));
+
+    const cardsHtml = visible.map(item => {
+        const encodedKey = encodeURIComponent(glossaryTermKey(item));
+        return `
         <div class="glossary-card">
             <div class="glossary-card-topbar">
-                <span class="glossary-term-badge cat-${getCategoryCssClass(item.category)}">${escapeHtml(item.category || 'Chung')}</span>
+                ${renderGlossaryGroupBadge(item)}
                 <div class="glossary-card-actions">
-                    <button class="glossary-action-btn btn-copy" onclick="handleCopyTermClick(this, '${escapeHtml(item.vi)}')" title="Sao chép bản dịch vào bộ nhớ tạm">
+                    <button class="glossary-action-btn btn-copy" onclick="handleCopyTermByKey(this, '${encodedKey}')" title="Sao chép bản dịch vào bộ nhớ tạm">
                         <span class="btn-act-icon">${tramIcon("copy")}</span>
                         <span class="btn-act-text">Sao chép</span>
                     </button>
-                    <button class="glossary-action-btn action-insert" onclick="insertGlossaryFromModal('${escapeHtml(item.vi)}')" title="Chèn trực tiếp vào ô dịch câu hiện tại">
-                        <span class="btn-act-icon">➕</span>
-                        <span class="btn-act-text">Chèn</span>
+                    <button class="glossary-action-btn action-edit" onclick="openGlossaryEditByKey('${encodedKey}')" title="Chỉnh sửa thuật ngữ này trên máy">
+                        <span class="btn-act-icon">✎</span>
+                        <span class="btn-act-text">Chỉnh sửa</span>
                     </button>
                 </div>
             </div>
@@ -336,21 +549,37 @@ function renderGlossaryList() {
                     <span class="notes-text">${highlightGlossaryMatch(item.notes, glossarySearchTerm)}</span>
                 </div>
             ` : ''}
+        </div>`;
+    }).join('');
+
+    const remaining = filtered.length - visible.length;
+    const moreHtml = remaining > 0 ? `
+        <div class="glossary-load-more-wrap">
+            <button type="button" class="glossary-load-more-btn" onclick="showMoreGlossaryTerms()">
+                Xem thêm ${Math.min(remaining, GLOSSARY_PAGE_SIZE)} mục nữa (còn ${remaining} / ${filtered.length} mục)
+            </button>
         </div>
-    `).join('');
+    ` : '';
+
+    container.innerHTML = cardsHtml + moreHtml;
 }
 
-function getCategoryCssClass(category) {
-    if (!category) return "default";
-    const c = category.toLowerCase();
-    if (c.includes("cốt truyện") || c.includes("thế giới")) return "story";
-    if (c.includes("chiến đấu") || c.includes("kỹ năng")) return "combat";
-    if (c.includes("nhân vật") || c.includes("đại từ")) return "character";
-    if (c.includes("quái vật") || c.includes("boss")) return "monster";
-    if (c.includes("hệ thống") || c.includes("giao diện")) return "system";
-    if (c.includes("địa danh") || c.includes("bản đồ")) return "location";
-    if (c.includes("vật phẩm") || c.includes("trang bị")) return "item";
-    return "default";
+function renderGlossaryGroupBadge(item) {
+    const groupId = glossaryGroupOf(item, allGlossaryTerms);
+    const group = getGlossaryGroupById(groupId);
+    const label = group ? group.label : "Thuật ngữ";
+    const sub = typeof getGlossarySubTypeLabel === "function" ? getGlossarySubTypeLabel(item) : "";
+    const showSub = sub && sub.toLowerCase() !== label.toLowerCase();
+    const title = group ? `${group.label} — ${group.desc}` : label;
+    return `<span class="glossary-badge-group">
+        <span class="glossary-term-badge cat-group-${group ? group.id : "default"}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>
+        ${showSub ? `<span class="glossary-subtype-tag">${escapeHtml(sub)}</span>` : ""}
+    </span>`;
+}
+
+function handleCopyTermByKey(btn, encodedKey) {
+    const term = glossaryRenderTerms.get(decodeURIComponent(encodedKey || ""));
+    if (term) handleCopyTermClick(btn, term.vi || "");
 }
 
 /**
@@ -398,15 +627,19 @@ function onQuickGlossarySearch(val) {
     }
 
     tray.style.display = "flex";
-    tray.innerHTML = matches.slice(0, 20).map(item => `
+    tray.innerHTML = matches.slice(0, 20).map(item => {
+        const grp = getGlossaryGroupById(glossaryGroupOf(item, allGlossaryTerms));
+        const grpName = grp ? grp.label : (item.category || "Thuật ngữ");
+        const encodedVi = encodeURIComponent(item.vi || "");
+        return `
         <div class="glossary-suggestion-chip" 
-             title="[${item.category}] ${item.en} ➔ ${item.vi}${item.notes ? ' (' + item.notes + ')' : ''}"
-             onclick="insertGlossaryTerm('${escapeHtml(item.vi)}');">
+             title="[${escapeHtml(grpName)}] ${escapeHtml(item.en)} ➔ ${escapeHtml(item.vi)}${item.notes ? ' (' + escapeHtml(item.notes) + ')' : ''}"
+             onclick="insertGlossaryTerm(decodeURIComponent('${encodedVi}'));">
             <span class="chip-en">${escapeHtml(item.en)}</span>
             <span class="chip-arrow">➔</span>
             <span class="chip-vi">${escapeHtml(item.vi)}</span>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 }
 
 function clearQuickGlossarySearch() {

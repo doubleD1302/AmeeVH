@@ -44,5 +44,36 @@ CREATE TABLE IF NOT EXISTS dataset_events (
 );
 CREATE TABLE IF NOT EXISTS users (
  id TEXT PRIMARY KEY, session_hash TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
- created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL, moderator_code_hash TEXT
 );
+CREATE TABLE IF NOT EXISTS admin_exports (
+ id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('snapshot','delta','handoff')),
+ chapter_id TEXT NOT NULL, dataset_version TEXT NOT NULL, base_export_id TEXT,
+ created_by TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ready',
+ manifest_json TEXT NOT NULL, files_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_exports_scope ON admin_exports(chapter_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS admin_auth_attempts (
+ key_hash TEXT PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0,
+ window_started TEXT NOT NULL, locked_until TEXT
+);
+CREATE TABLE IF NOT EXISTS moderator_codes (
+ id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL,
+ bound_name TEXT, bound_name_norm TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+ claimed_at TEXT, revoked_at TEXT, code_cipher TEXT
+);
+CREATE TABLE IF NOT EXISTS glossary_terms (
+ en_norm TEXT PRIMARY KEY, id TEXT NOT NULL DEFAULT '', en TEXT NOT NULL, vi TEXT NOT NULL,
+ category TEXT NOT NULL DEFAULT '', group_id TEXT NOT NULL DEFAULT '', sub_type TEXT NOT NULL DEFAULT '',
+ notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'approved',
+ cn TEXT NOT NULL DEFAULT '', jp TEXT NOT NULL DEFAULT '',
+ source TEXT NOT NULL DEFAULT 'moderator_sync', source_chapter_id TEXT, source_line_id TEXT,
+ updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS glossary_terms_updated ON glossary_terms(updated_at DESC);
+CREATE TABLE IF NOT EXISTS glossary_history (
+ id TEXT PRIMARY KEY, en_norm TEXT NOT NULL, en TEXT NOT NULL, old_vi TEXT NOT NULL DEFAULT '',
+ new_vi TEXT NOT NULL, actor TEXT NOT NULL, source TEXT NOT NULL,
+ source_chapter_id TEXT, source_line_id TEXT, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS glossary_history_created ON glossary_history(created_at DESC);

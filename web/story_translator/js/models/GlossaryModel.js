@@ -7,6 +7,16 @@ let allGlossaryTerms = [];
 let activeGlossaryCategory = "ALL";
 let glossarySearchTerm = "";
 
+const GLOSSARY_NOISE_EN_RE = /^[\s*?.!\-_,;:'"\/\\0-9()[\]{}~`@#$%^&+=<>|]+$/;
+
+function isNoiseGlossaryTerm(en) {
+    const s = String(en || "").trim();
+    if (!s || s === "!NONEED!" || s.startsWith("---") || s.startsWith("BẢNG THỐNG NHẤT") || s.startsWith("Danh từ")) {
+        return true;
+    }
+    return GLOSSARY_NOISE_EN_RE.test(s);
+}
+
 /**
  * Xóa dấu tiếng Việt phục vụ tra cứu linh hoạt (không dấu vẫn tìm ra có dấu)
  */
@@ -26,12 +36,14 @@ function normalizeLoadedGlossaryTerms(rawList) {
 
     const cleaned = [];
     const seenEn = new Set();
+    const seenPairs = new Set();
 
     for (const item of rawList) {
         if (!item) continue;
         let en = (item.en || item.term_en || item.source || "").trim();
         let vi = (item.vi || item.term_vi || item.target || "").trim();
         let cat = (item.category || item.group || "Chung").trim();
+        let rawCat = (item.raw_category || cat || "Chung").trim();
         let notes = (item.notes || "").trim();
         let status = (item.status || "approved").trim();
 
@@ -39,34 +51,47 @@ function normalizeLoadedGlossaryTerms(rawList) {
         if (!en && cat && vi && cat.length > 0 && !cat.startsWith("---")) {
             en = cat;
             cat = "Chung";
+            rawCat = "Chung";
         }
 
-        // Bỏ qua các dòng tiêu đề bảng tính
-        if (!en || en.startsWith("---") || en.startsWith("BẢNG THỐNG NHẤT") || en.startsWith("Danh từ")) {
+        // Bỏ qua dòng tiêu đề bảng tính và nhiễu ký tự (***, ???, ...)
+        if (isNoiseGlossaryTerm(en)) {
             continue;
         }
 
-        const enKey = en.toLowerCase();
-        if (seenEn.has(enKey)) continue;
+        const enKey = item.id ? `id:${item.id}` : `en:${en.toLowerCase()}`;
+        const pairKey = `${en.toLowerCase()}\u0000${vi.toLowerCase()}`;
+        if (seenEn.has(enKey) || seenPairs.has(pairKey)) continue;
         seenEn.add(enKey);
+        seenPairs.add(pairKey);
 
         cleaned.push({
+            id: item.id || "",
             en: en,
             vi: vi,
             category: cat || "Chung",
-            raw_category: cat || "Chung",
+            raw_category: rawCat || "Chung",
+            group: item.group || "",
+            sub_type: (item.sub_type || "").trim(),
             notes: notes,
-            status: status
+            status: status,
+            cn: (item.cn || "").trim(),
+            jp: (item.jp || "").trim()
         });
     }
 
-    // Gộp thêm các thuật ngữ tùy chỉnh đã lưu offline (nếu có)
+    // Áp dụng các chỉnh sửa cục bộ trước đó; Sheet vẫn là nguồn đọc mặc định.
     try {
         const localCustoms = JSON.parse(localStorage.getItem("ss_custom_glossary") || "[]");
         if (Array.isArray(localCustoms)) {
             for (const c of localCustoms) {
-                if (c && c.en && !seenEn.has(c.en.toLowerCase())) {
-                    seenEn.add(c.en.toLowerCase());
+                if (!c || !c.en) continue;
+                const index = c.id
+                    ? cleaned.findIndex(item => item.id && item.id === c.id)
+                    : cleaned.findIndex(item => item.en.toLowerCase() === c.en.toLowerCase());
+                if (index >= 0) cleaned[index] = { ...cleaned[index], ...c };
+                else if (!seenEn.has(`en:${c.en.toLowerCase()}`)) {
+                    seenEn.add(`en:${c.en.toLowerCase()}`);
                     cleaned.push(c);
                 }
             }
@@ -129,38 +154,63 @@ async function loadGlossaryTerms(refresh = false) {
 }
 
 /**
- * Tra cứu thuật ngữ theo từ khóa (hỗ trợ cả tiếng Anh, tiếng Việt có dấu/không dấu, ghi chú)
+ * Tra cứu thuật ngữ theo từ khóa (hỗ trợ cả tiếng Anh, tiếng Việt có dấu/không dấu, ghi chú, CN/JP)
+ * Sắp xếp A–Z khi không tìm kiếm; xếp theo độ khớp khi tìm kiếm.
  */
 function searchGlossaryTerms(searchTerm, category = "ALL") {
     if (!allGlossaryTerms || allGlossaryTerms.length === 0) return [];
-    
+
     let list = allGlossaryTerms;
     if (category && category !== "ALL") {
-        list = list.filter(t => t.category === category);
+        list = list.filter(t => glossaryGroupOf(t, allGlossaryTerms) === category);
     }
 
     if (!searchTerm || !searchTerm.trim()) {
-        return list;
+        return [...list].sort((a, b) => (a.en || "").localeCompare(b.en || "", "en", { sensitivity: "base" }));
     }
 
     const rawTerm = searchTerm.trim().toLowerCase();
     const cleanTerm = removeVietnameseTones(rawTerm);
+    const wordRe = new RegExp(`(?:^|[^a-z0-9])${rawTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`, "i");
+    const scored = [];
 
-    return list.filter(item => {
+    for (const item of list) {
         const en = (item.en || "").toLowerCase();
         const vi = (item.vi || "").toLowerCase();
         const viClean = removeVietnameseTones(vi);
         const notes = (item.notes || "").toLowerCase();
         const notesClean = removeVietnameseTones(notes);
-        const cat = (item.category || "").toLowerCase();
+        const cn = (item.cn || "").toLowerCase();
+        const jp = (item.jp || "").toLowerCase();
 
-        return en.includes(rawTerm) ||
-               vi.includes(rawTerm) ||
-               viClean.includes(cleanTerm) ||
-               notes.includes(rawTerm) ||
-               notesClean.includes(cleanTerm) ||
-               cat.includes(rawTerm);
+        let score = -1;
+        if (en === rawTerm || vi === rawTerm || (cleanTerm && viClean === cleanTerm)) {
+            score = 0;
+        } else if (en.startsWith(rawTerm) || vi.startsWith(rawTerm) || (cleanTerm && viClean.startsWith(cleanTerm))) {
+            score = 1;
+        } else if (wordRe.test(en) || wordRe.test(vi) || (cleanTerm && wordRe.test(viClean))) {
+            score = 2;
+        } else if (en.includes(rawTerm) || vi.includes(rawTerm) || (cleanTerm && viClean.includes(cleanTerm))) {
+            score = 3;
+        } else if (cn.includes(rawTerm) || jp.includes(rawTerm)) {
+            score = 4;
+        } else if (notes.includes(rawTerm) || (cleanTerm && notesClean.includes(cleanTerm))) {
+            score = 5;
+        }
+
+        if (score >= 0) {
+            scored.push({ item, score });
+        }
+    }
+
+    scored.sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        const lenDiff = (a.item.en || "").length - (b.item.en || "").length;
+        if (lenDiff !== 0) return lenDiff;
+        return (a.item.en || "").localeCompare(b.item.en || "", "en", { sensitivity: "base" });
     });
+
+    return scored.map(entry => entry.item);
 }
 
 /**
@@ -193,10 +243,79 @@ function detectGlossaryMatches(text) {
  * @param {Object} termData - { en, vi, category, notes }
  * @returns {Promise<{success: boolean, message: string, term: Object}>}
  */
+function applyLiveGlossarySync(synced) {
+    if (!synced || !synced.en || !synced.vi) return;
+    const enKey = String(synced.en).trim().toLowerCase();
+    const index = allGlossaryTerms.findIndex(
+        item => (synced.id && item.id && item.id === synced.id) || (item.en || "").trim().toLowerCase() === enKey
+    );
+    const next = {
+        ...(index >= 0 ? allGlossaryTerms[index] : {}),
+        id: synced.id || (index >= 0 ? allGlossaryTerms[index].id : "") || "",
+        en: String(synced.en).trim(),
+        vi: String(synced.vi).trim(),
+        category: synced.category || (index >= 0 ? allGlossaryTerms[index].category : "Cốt truyện & Lore"),
+        raw_category: synced.source || synced.raw_category || "moderator_sync",
+        group: synced.group || (index >= 0 ? allGlossaryTerms[index].group : ""),
+        sub_type: synced.sub_type || (index >= 0 ? allGlossaryTerms[index].sub_type : ""),
+        notes: synced.notes !== undefined ? synced.notes : (index >= 0 ? allGlossaryTerms[index].notes : ""),
+        status: synced.status || "approved",
+        cn: synced.cn || (index >= 0 ? allGlossaryTerms[index].cn : ""),
+        jp: synced.jp || (index >= 0 ? allGlossaryTerms[index].jp : ""),
+        _groupSig: ""
+    };
+    if (index >= 0) allGlossaryTerms[index] = next;
+    else allGlossaryTerms.unshift(next);
+
+    // Xóa bản ghi cục bộ trùng để dữ liệu server làm chuẩn
+    try {
+        const localCustoms = JSON.parse(localStorage.getItem("ss_custom_glossary") || "[]");
+        if (Array.isArray(localCustoms)) {
+            const filtered = localCustoms.filter(c => (c?.en || "").trim().toLowerCase() !== enKey);
+            if (filtered.length !== localCustoms.length) {
+                localStorage.setItem("ss_custom_glossary", JSON.stringify(filtered));
+            }
+        }
+    } catch (_) {}
+
+    allGlossaryTerms.sort((a, b) => ((b.en || "").length) - ((a.en || "").length));
+    updateGlossaryCountBadge();
+    if (document.getElementById("glossaryModal") && document.getElementById("glossaryModal").classList.contains("open")) {
+        renderGlossaryCategories();
+        renderGlossaryList();
+    }
+    if (typeof filteredLines !== "undefined" && filteredLines.length > 0 && filteredLines[currentIndex]) {
+        renderGlossarySuggestions(filteredLines[currentIndex].en);
+    }
+}
+
+async function pushGlossaryTermToServer(payload) {
+    try {
+        const headers = { "Content-Type": "application/json;charset=utf-8" };
+        const reviewerKey = typeof Collaboration !== "undefined" && Collaboration.reviewerKey ? Collaboration.reviewerKey : "";
+        if (reviewerKey) headers["X-Reviewer-Key"] = reviewerKey;
+        const res = await fetch("/api/add_glossary_term", {
+            method: "POST",
+            credentials: "same-origin",
+            headers,
+            body: JSON.stringify(payload)
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (_) {}
+        if (res.ok && data && (data.success || data.term)) {
+            return { synced: true, message: data.message || "Đã lưu và tự động đồng bộ thuật ngữ lên TrạmVH!", term: data.term || null };
+        }
+        return { synced: false, status: res.status, message: data?.error || data?.message || "" };
+    } catch (_) {
+        return { synced: false, status: 0, message: "" };
+    }
+}
+
 async function addGlossaryTerm(termData) {
     const en = (termData.en || "").trim();
     const vi = (termData.vi || "").trim();
-    const category = (termData.category || "").trim() || "Chung";
+    const category = (termData.category || "").trim() || getGlossaryGroupById(GLOSSARY_DEFAULT_GROUP).label;
     const notes = (termData.notes || "").trim();
     const translator = (typeof currentTranslator !== "undefined" && currentTranslator) ? currentTranslator : "Nhà Thám Hiểm";
 
@@ -204,25 +323,85 @@ async function addGlossaryTerm(termData) {
         throw new Error("Vui lòng điền đầy đủ Thuật ngữ tiếng Anh (EN) và Bản dịch tiếng Việt (VI)!");
     }
 
-    // 1. Cập nhật lạc quan (Optimistic UI Update) ngay trên giao diện
-    let existingIndex = allGlossaryTerms.findIndex(t => (t.en || "").trim().toLowerCase() === en.toLowerCase());
+    const groupId = typeof glossaryGroupFromCategory === "function" ? (glossaryGroupFromCategory(category) || "") : "";
     let newOrUpdatedTerm = {
+        id: termData.id || "",
         en: en,
         vi: vi,
         category: category,
+        group: groupId,
         raw_category: category,
         notes: notes,
         status: "approved"
     };
 
-    if (existingIndex >= 0) {
-        allGlossaryTerms[existingIndex] = newOrUpdatedTerm;
-    } else {
-        allGlossaryTerms.unshift(newOrUpdatedTerm);
+    applyLiveGlossarySync(newOrUpdatedTerm);
+
+    const payload = {
+        action: "add_glossary_term",
+        en: en,
+        vi: vi,
+        category: category,
+        group: groupId,
+        notes: notes,
+        status: "approved",
+        translator: translator
+    };
+
+    const serverRes = await pushGlossaryTermToServer(payload);
+    if (serverRes.synced) {
+        if (serverRes.term) applyLiveGlossarySync(serverRes.term);
+        showToastAlert(`🎉 ${serverRes.message}`);
+        return { success: true, synced: true, message: serverRes.message, term: serverRes.term || newOrUpdatedTerm };
     }
 
-    // Sắp xếp lại theo độ dài EN giảm dần
-    allGlossaryTerms.sort((a, b) => ((b.en || "").length) - ((a.en || "").length));
+    persistLocalGlossaryTerm(newOrUpdatedTerm, termData.previous_en || "");
+    const fallbackMsg = serverRes.status === 403
+        ? "💾 Đã lưu trên máy (chỉ Moderator/Quản trị mới đồng bộ chung lên TrạmVH)."
+        : "💾 Chỉ lưu trên máy; chưa gửi lên máy chủ. Hãy thử lại khi có mạng.";
+    showToastAlert(fallbackMsg);
+    return { success: true, synced: false, message: fallbackMsg, term: newOrUpdatedTerm };
+}
+
+function persistLocalGlossaryTerm(term, previousEn = "") {
+    try {
+        const localCustoms = JSON.parse(localStorage.getItem("ss_custom_glossary") || "[]");
+        const index = localCustoms.findIndex(item =>
+            (term.id && item.id === term.id) ||
+            (previousEn && (item.en || "").toLowerCase() === previousEn.toLowerCase()) ||
+            (!previousEn && !term.id && (item.en || "").toLowerCase() === term.en.toLowerCase())
+        );
+        if (index >= 0) localCustoms[index] = term;
+        else localCustoms.push(term);
+        localStorage.setItem("ss_custom_glossary", JSON.stringify(localCustoms));
+    } catch (_) {}
+}
+
+async function updateGlossaryTerm(termData) {
+    const en = (termData.en || "").trim();
+    const vi = (termData.vi || "").trim();
+    if (!en || !vi) throw new Error("Thuật ngữ EN và bản dịch VI không được để trống.");
+    const index = allGlossaryTerms.findIndex(item =>
+        (termData.id && item.id === termData.id) ||
+        (!termData.id && item.en.toLowerCase() === (termData.previous_en || en).toLowerCase())
+    );
+    if (index < 0) throw new Error("Không tìm thấy thuật ngữ cần chỉnh sửa.");
+    const nextCat = (termData.category || "").trim() || allGlossaryTerms[index].category || "Chung";
+    const nextGroup = typeof glossaryGroupFromCategory === "function" ? (glossaryGroupFromCategory(nextCat) || "") : "";
+    const updated = {
+        ...allGlossaryTerms[index],
+        id: termData.id || allGlossaryTerms[index].id || "",
+        en,
+        vi,
+        category: nextCat,
+        raw_category: nextCat,
+        group: nextGroup,
+        _groupSig: "",
+        notes: (termData.notes || "").trim(),
+        status: allGlossaryTerms[index].status || "approved"
+    };
+    allGlossaryTerms[index] = updated;
+    allGlossaryTerms.sort((a, b) => (b.en || "").length - (a.en || "").length);
     updateGlossaryCountBadge();
     renderGlossaryCategories();
     renderGlossaryList();
@@ -230,61 +409,28 @@ async function addGlossaryTerm(termData) {
         renderGlossarySuggestions(filteredLines[currentIndex].en);
     }
 
-    // Lưu vào cache offline localStorage
-    try {
-        const localCustoms = JSON.parse(localStorage.getItem("ss_custom_glossary") || "[]");
-        const idx = localCustoms.findIndex(c => (c.en || "").toLowerCase() === en.toLowerCase());
-        if (idx >= 0) localCustoms[idx] = newOrUpdatedTerm;
-        else localCustoms.push(newOrUpdatedTerm);
-        localStorage.setItem("ss_custom_glossary", JSON.stringify(localCustoms));
-    } catch (_) {}
-
-    // 2. Gửi yêu cầu đồng bộ qua backend
-    let syncSuccess = false;
-    let syncMessage = "";
-
-    const payload = {
-        action: "add_glossary_term",
-        en: en,
-        vi: vi,
-        category: category,
-        notes: notes,
-        status: "approved",
-        translator: translator
-    };
-
-    // Google Sheets chỉ được truy cập từ backend.
-    try {
-        const res = await fetch("/api/add_glossary_term", {
-            method: "POST",
-            headers: { "Content-Type": "application/json;charset=utf-8" },
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            const text = await res.text();
-            if (text && text.trim().length > 0) {
-                try {
-                    const data = JSON.parse(text);
-                    if (data && (data.success || data.term)) {
-                        syncSuccess = true;
-                        syncMessage = data.message || "Đã lưu và đồng bộ Google Sheets thành công!";
-                    }
-                } catch (_) {}
-            }
-        }
-    } catch (_) {}
-
-    if (syncSuccess) {
-        showToastAlert(`🎉 ${syncMessage || 'Đã thêm thuật ngữ và đồng bộ Google Sheets!'}`);
-    } else {
-        showToastAlert(`💾 Chỉ lưu trên máy; chưa gửi lên máy chủ. Hãy thử đồng bộ lại khi có mạng.`);
+    const serverRes = await pushGlossaryTermToServer({
+        action: "update_glossary_term",
+        id: updated.id,
+        previous_en: termData.previous_en || "",
+        en,
+        vi,
+        category: nextCat,
+        group: nextGroup,
+        sub_type: updated.sub_type || "",
+        notes: updated.notes
+    });
+    if (serverRes.synced) {
+        if (serverRes.term) applyLiveGlossarySync(serverRes.term);
+        showToastAlert(`✨ ${serverRes.message}`);
+        return { success: true, synced: true, term: serverRes.term || updated };
     }
 
-    return {
-        success: true,
-        message: syncMessage || "Chỉ lưu thuật ngữ trên máy; chưa đồng bộ.",
-        term: newOrUpdatedTerm
-    };
+    persistLocalGlossaryTerm(updated, termData.previous_en || "");
+    showToastAlert(serverRes.status === 403
+        ? "✏️ Đã lưu trên máy (chỉ Moderator/Quản trị mới đồng bộ chung lên TrạmVH)."
+        : "✏️ Đã cập nhật thuật ngữ trên máy; chưa kết nối được máy chủ.");
+    return { success: true, synced: false, term: updated };
 }
 
 /**
@@ -315,23 +461,6 @@ async function syncGlossaryFromSheets() {
                 }
             }
         } catch (_) {}
-
-        // Fallback nạp lại từ data/glossary.json
-        if (!syncedTerms) {
-            try {
-                const localRes = await fetch("data/glossary.json?t=" + Date.now());
-                if (localRes.ok) {
-                    const localText = await localRes.text();
-                    if (localText && localText.trim().length > 0) {
-                        try {
-                            const localData = JSON.parse(localText);
-                            syncedTerms = Array.isArray(localData) ? localData : (localData.terms || []);
-                            message = `Đã làm mới ${syncedTerms.length} thuật ngữ từ cơ sở dữ liệu!`;
-                        } catch (_) {}
-                    }
-                }
-            } catch (_) {}
-        }
 
         if (syncedTerms && Array.isArray(syncedTerms) && syncedTerms.length > 0) {
             allGlossaryTerms = normalizeLoadedGlossaryTerms(syncedTerms);
