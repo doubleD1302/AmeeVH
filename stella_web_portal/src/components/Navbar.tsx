@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { scrollToSection } from '../hooks/useMotion';
 import { useTheme } from '../hooks/useTheme';
 import { GITHUB_RELEASES_URL } from '../services/githubSync';
@@ -16,6 +16,11 @@ const TRACKS = [
   { title: 'Bình minh trong trẻo', src: './assets/audio/disc_crisp_morning.ogg' },
   { title: 'Gió nắng ban mai', src: './assets/audio/disc_sunny_breeze.ogg' },
 ] as const;
+
+// game sprites set inline: CSS url() paths don't resolve the same in dev and build
+const RUNES = 'url("./assets/game/runes_blue.png")';
+const RUNES_MASK = { WebkitMaskImage: RUNES, maskImage: RUNES } as CSSProperties;
+const CTA_SKIN = { backgroundImage: 'url("./assets/game/btn_cta_turquoise.png")' } as CSSProperties;
 
 export const NAV_ITEMS = [
   { id: 'top', label: 'Trang chủ' },
@@ -97,7 +102,10 @@ export function Navbar({ activeSection, data }: NavbarProps) {
         <div className="wrap nav__inner">
           <a href="#top" onClick={go('top')} className="nav__brand" aria-label="Stella Sora Việt Hóa — về đầu trang">
             <Logo className="nav__logo" />
-            <span className="nav__vh">Việt Hóa</span>
+            <span className="nav__vh">
+              <b>Việt Hóa</b>
+              <span className="nav__runes" style={RUNES_MASK} aria-hidden="true" />
+            </span>
           </a>
 
           <nav className="nav__links" aria-label="Điều hướng chính" ref={linksRef}>
@@ -157,12 +165,8 @@ export function Navbar({ activeSection, data }: NavbarProps) {
               <SocialIcon brand="github" size={18} />
             </a>
 
-            <a href="#download" onClick={go('download')} className="nav__cta">
-              <span className="nav__cta-arrow" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 4v13M6 11l6 6 6-6M5 21h14" />
-                </svg>
-              </span>
+            <a href="#download" onClick={go('download')} className="nav__cta" style={CTA_SKIN}>
+              <img src="./assets/game/icon_download.png" alt="" className="nav__cta-icon" width={18} height={18} />
               Tải {data?.displayVersion ? `v${data.displayVersion}` : 'ngay'}
             </a>
           </div>

@@ -801,99 +801,133 @@ details[open]::details-content {
   height: var(--nav-h);
   color: var(--heading);
 }
-/* the bar: a soft rounded capsule, airy glass over the hero, solid once scrolled */
+/* the bar sits flush on the top edge like the game's own top HUD: no box over the
+   hero (a soft sky-coloured fade keeps it legible), a porcelain strip once scrolled */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -18px;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.78) 0%, rgba(var(--bg-rgb), 0) 100%);
+  transition: opacity 0.35s ease;
+}
+.nav::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 8px 24px -20px rgba(15, 29, 61, 0.6);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.nav--solid::before {
+  opacity: 0;
+}
+.nav--solid::after {
+  opacity: 1;
+}
 .nav__inner {
-  position: relative;
+  position: static;
   display: flex;
   align-items: center;
   height: 100%;
-  gap: 22px;
-  padding: 0 10px 0 22px;
-  isolation: isolate;
-}
-.nav__inner::before {
-  content: '';
-  position: absolute;
-  inset: 10px 0;
-  z-index: -1;
-  border-radius: 999px;
-  background: rgba(var(--bg-rgb), 0.62);
-  box-shadow:
-    0 10px 30px -18px rgba(15, 29, 61, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  transition:
-    background-color 0.35s ease,
-    box-shadow 0.35s ease;
-}
-.nav--solid .nav__inner::before {
-  background: var(--surface);
-  box-shadow:
-    0 12px 32px -18px rgba(15, 29, 61, 0.5),
-    inset 0 0 0 1px var(--line);
+  gap: 26px;
 }
 .nav__brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
 }
 .nav__logo {
-  width: 108px;
+  width: 112px;
 }
+/* "Việt Hóa" with a line of Nova runes under it, the way the game captions its titles */
 .nav__vh {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--cyan);
-  color: var(--navy-950);
-  font-size: 11px;
+  display: grid;
+  gap: 3px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  line-height: 1;
+}
+.nav__vh b {
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--heading);
+}
+.nav__runes {
+  display: block;
+  width: 64px;
+  aspect-ratio: 192 / 20;
+  background: var(--accent-ink);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  opacity: 0.75;
 }
 .nav__links {
   position: relative;
   display: flex;
-  gap: 2px;
-  margin-left: 6px;
-}
-/* a cyan pill that glides to the section on screen */
-.nav__ink {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: var(--ink-w, 0px);
-  height: 36px;
-  margin-top: -18px;
-  border-radius: 999px;
-  background: var(--cyan);
-  box-shadow: inset 0 -2px 0 rgba(10, 21, 48, 0.12);
-  transform: translate3d(var(--ink-x, 0px), 0, 0);
-  opacity: 0;
-  transition:
-    transform 0.55s var(--ease),
-    width 0.55s var(--ease),
-    opacity 0.3s ease;
-  pointer-events: none;
-}
-.nav__links.has-ink .nav__ink {
-  opacity: 1;
+  align-self: stretch;
+  gap: 4px;
 }
 .nav__link {
   position: relative;
-  padding: 8px 15px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
   font-size: 14.5px;
   font-weight: 600;
   color: var(--text-2);
   transition: color 0.25s ease;
 }
-.nav__link:hover {
+.nav__link:hover,
+.nav__link.is-active {
   color: var(--heading);
 }
-.nav__link.is-active {
-  color: var(--navy-950);
+/* the marker under the section on screen: a cyan rail with a four-point star,
+   the same sparkle as on the logo. It glides; nothing else moves. */
+.nav__ink {
+  position: absolute;
+  left: 0;
+  bottom: 12px;
+  width: var(--ink-w, 0px);
+  height: 2px;
+  transform: translate3d(var(--ink-x, 0px), 0, 0);
+  opacity: 0;
+  transition:
+    transform 0.5s var(--ease),
+    width 0.5s var(--ease),
+    opacity 0.3s ease;
+  pointer-events: none;
+}
+.nav__ink::before {
+  content: '';
+  position: absolute;
+  inset: 0 14px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--cyan) calc(50% - 11px),
+    transparent calc(50% - 11px) calc(50% + 11px),
+    var(--cyan) calc(50% + 11px)
+  );
+}
+.nav__ink::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  background: var(--cyan);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.nav__links.has-ink .nav__ink {
+  opacity: 1;
 }
 .nav__tools {
   display: flex;
@@ -904,17 +938,13 @@ details[open]::details-content {
 .nav__icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 38px;
+  height: 38px;
   color: var(--text-2);
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease;
+  transition: color 0.2s ease;
 }
 .nav__icon:hover {
-  color: var(--heading);
-  background: rgba(20, 201, 214, 0.14);
+  color: var(--accent-ink);
 }
 .theme-btn__sun {
   display: var(--sun);
@@ -928,68 +958,53 @@ details[open]::details-content {
 .theme-btn:hover svg {
   transform: rotate(-20deg);
 }
+/* download: the game's own turquoise button sprite, with its download glyph */
 .nav__cta {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin-left: 6px;
-  padding: 0 18px 0 6px;
-  height: 40px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #4fe3ea 0%, var(--cyan) 100%);
+  margin-left: 14px;
+  width: 148px;
+  height: 45px;
+  padding-bottom: 2px;
+  background: center / 100% 100% no-repeat;
   color: var(--navy-950);
   font-size: 14px;
   font-weight: 700;
-  box-shadow:
-    inset 0 -2px 0 rgba(10, 21, 48, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
-  overflow: hidden;
-  isolation: isolate;
+  filter: drop-shadow(0 4px 8px rgba(20, 150, 170, 0.25));
+  transition:
+    transform 0.2s var(--ease),
+    filter 0.2s ease;
 }
-.nav__cta::after {
+.nav__cta::before {
   content: '';
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
-  transform: translate3d(-110%, 0, 0);
-  animation: ctaGleam 5s var(--ease) 2.5s infinite;
+  left: -14px;
+  top: 50%;
+  height: 22px;
+  margin-top: -11px;
+  border-left: 1px solid var(--line);
 }
-@keyframes ctaGleam {
-  0%,
-  70% {
-    transform: translate3d(-110%, 0, 0);
-  }
-  100% {
-    transform: translate3d(110%, 0, 0);
-  }
+.nav__cta:hover {
+  transform: translate3d(0, -1px, 0);
+  filter: drop-shadow(0 6px 12px rgba(20, 150, 170, 0.35)) brightness(1.04);
 }
-.nav__cta-arrow {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--navy-950);
-  color: #fff;
+.nav__cta:active {
+  transform: translate3d(0, 1px, 0);
 }
-.nav__cta:hover .nav__cta-arrow svg {
-  animation: dropBob 0.7s ease-in-out infinite alternate;
+.nav__cta-icon {
+  width: 18px;
+  height: 18px;
 }
-@keyframes dropBob {
-  to {
-    transform: translate3d(0, 2px, 0);
-  }
-}
-/* reading progress: a thin cyan line along the bottom of the capsule */
+/* reading progress: a hairline along the bottom edge of the bar */
 .nav__progress {
   position: absolute;
-  left: 28px;
-  right: 28px;
-  bottom: 10px;
+  left: 0;
+  right: 0;
+  bottom: -1px;
   height: 2px;
-  border-radius: 2px;
   background: var(--cyan);
   transform: scaleX(0);
   transform-origin: left;
@@ -3981,7 +3996,6 @@ li + li > .mail__item {
     opacity: 1;
   }
   .ticker__track,
-  .nav__cta::after,
   .cloud,
   .hero__twinkle,
   .hero__van .van,
@@ -4056,14 +4070,6 @@ li + li > .mail__item {
   }
 }
 
-.perf-lite .nav__inner::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: rgba(var(--bg-rgb), 0.94);
-}
-.perf-lite .nav--solid .nav__inner::before {
-  background: var(--surface);
-}
 .perf-lite .hero__tilt {
   will-change: auto;
 }
@@ -4072,7 +4078,6 @@ li + li > .mail__item {
 }
 .perf-lite .cloud,
 .perf-lite .hero__twinkle,
-.perf-lite .nav__cta::after,
 .perf-lite .shead__ghost {
   animation: none;
 }
