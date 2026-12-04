@@ -1,352 +1,183 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-/**
- * Tracks whether the user prefers reduced motion so canvas/WebGL/parallax effects
- * degrade gracefully without disabling core functionality.
+/*
+ * Motion helpers. Rule for this file: nothing here may run a continuous
+ * animation loop or set React state on every scroll frame. Scroll-linked
+ * visuals live in CSS (scroll-driven animations), JS only flips classes
+ * when something enters the viewport.
  */
-export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
 
+const reducedQuery = '(prefers-reduced-motion: reduce)';
+
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(reducedQuery).matches
+    : false;
+}
+
+export function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(prefersReducedMotion);
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(reducedQuery);
     const onChange = () => setReduced(media.matches);
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
   }, []);
-
   return reduced;
 }
 
-/**
- * Custom smooth scroll to a section id with quartic ease-out deceleration and sticky navbar offset.
- * Cancels immediately if the user wheels, touches, or presses a key mid-flight.
- */
-let activeScrollCancel: (() => void) | null = null;
-
-export function smoothScrollToSection(id: string): void {
+/** Native smooth scroll; offsets come from `scroll-margin-top` in CSS. */
+export function scrollToSection(id: string): void {
   if (typeof window === 'undefined') return;
-  if (activeScrollCancel) {
-    activeScrollCancel();
-    activeScrollCancel = null;
-  }
-
-  const targetY = (() => {
-    if (id === 'top') return 0;
-    const el = document.getElementById(id);
-    if (!el) return 0;
-    const navOffset = window.innerWidth <= 780 ? 64 : 74;
-    return Math.max(0, el.getBoundingClientRect().top + window.scrollY - navOffset);
-  })();
-
-  const reduced =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (reduced) {
-    window.scrollTo(0, targetY);
+  const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+  if (id === 'top') {
+    window.scrollTo({ top: 0, behavior });
     return;
   }
-
-  const startY = window.scrollY;
-  const distance = targetY - startY;
-  if (Math.abs(distance) < 4) return;
-
-  const duration = Math.min(860, Math.max(400, Math.abs(distance) * 0.4));
-  const startTime = performance.now();
-  let rafId = 0;
-
-  const cancel = () => {
-    if (rafId) window.cancelAnimationFrame(rafId);
-    window.removeEventListener('wheel', cancel);
-    window.removeEventListener('touchstart', cancel);
-    window.removeEventListener('keydown', cancel);
-    activeScrollCancel = null;
-  };
-
-  activeScrollCancel = cancel;
-  window.addEventListener('wheel', cancel, { passive: true });
-  window.addEventListener('touchstart', cancel, { passive: true });
-  window.addEventListener('keydown', cancel, { passive: true });
-
-  const step = (now: number) => {
-    const elapsed = now - startTime;
-    const t = Math.min(1, elapsed / duration);
-    const eased = 1 - Math.pow(1 - t, 4);
-    window.scrollTo(0, startY + distance * eased);
-    if (t < 1) {
-      rafId = window.requestAnimationFrame(step);
-    } else {
-      cancel();
-    }
-  };
-
-  rafId = window.requestAnimationFrame(step);
+  document.getElementById(id)?.scrollIntoView({ behavior, block: 'start' });
 }
 
 /**
- * Triggers a one-shot visibility flag when a section scrolls into view.
+ * One shared IntersectionObserver for every `[data-reveal]` element.
+ * Adds `is-in` once and stops watching, so it costs nothing after the reveal.
  */
-export function useScrollReveal<T extends HTMLElement>(threshold = 0.04) {
-  const reducedMotion = usePrefersReducedMotion();
-  const ref = useRef<T | null>(null);
-  const [visible, setVisible] = useState(reducedMotion);
+let revealObserver: IntersectionObserver | null = null;
 
-  useEffect(() => {
-    if (reducedMotion) {
-      setVisible(true);
-      return;
-    }
-    const el = ref.current;
-    if (!el || visible) return;
-
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
+function getRevealObserver(): IntersectionObserver | null {
+  if (typeof IntersectionObserver === 'undefined') return null;
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setVisible(true);
-            observer.disconnect();
-            break;
+            entry.target.classList.add('is-in');
+            revealObserver?.unobserve(entry.target);
           }
         }
       },
-      { threshold: Math.min(0.06, threshold), rootMargin: '0px 0px -12px 0px' }
+      { rootMargin: '0px 0px -12% 0px', threshold: 0.01 }
     );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [threshold, visible, reducedMotion]);
-
-  return { ref, visible };
-}
-
-/* ==================== SINGLE COALESCED rAF SCROLL COORDINATOR ==================== */
-
-interface ParallaxTarget {
-  el: HTMLElement;
-  onProgress?: (readingP: number) => void;
-}
-
-interface ScrollSnapshot {
-  scrollY: number;
-  innerHeight: number;
-  scrollHeight: number;
-}
-
-type MetricsSubscriber = (snap: ScrollSnapshot) => void;
-
-const parallaxTargets = new Set<ParallaxTarget>();
-const metricsSubscribers = new Set<MetricsSubscriber>();
-let coordinatorRaf = 0;
-let coordinatorBound = false;
-
-function runCoalescedFrame() {
-  coordinatorRaf = 0;
-  if (typeof window === 'undefined') return;
-
-  // PASS 1 — READ ALL DOM GEOMETRY ONCE
-  const vh = window.innerHeight || 1;
-  const scrollY = window.scrollY;
-  const scrollHeight = document.documentElement.scrollHeight || vh;
-
-  const measured: Array<{
-    target: ParallaxTarget;
-    clamped: number;
-    shift: number;
-    readingP: number;
-  }> = [];
-
-  for (const target of parallaxTargets) {
-    const rect = target.el.getBoundingClientRect();
-    const total = vh + rect.height;
-    const raw = total > 0 ? (vh - rect.top) / total : 0;
-    const clamped = Math.min(1, Math.max(0, raw));
-    const shift = (clamped - 0.5) * 2;
-    const readingP = Math.min(
-      1,
-      Math.max(0, (vh * 0.62 - rect.top) / Math.max(1, rect.height * 0.78))
-    );
-    measured.push({ target, clamped, shift, readingP });
   }
-
-  // PASS 2 — WRITE CSS CUSTOM PROPERTIES & NOTIFY SUBSCRIBERS
-  for (let i = 0; i < measured.length; i++) {
-    const item = measured[i];
-    const style = item.target.el.style;
-    style.setProperty('--sec-p', item.clamped.toFixed(4));
-    style.setProperty('--sec-shift', item.shift.toFixed(4));
-    style.setProperty('--sec-read', item.readingP.toFixed(4));
-    item.target.onProgress?.(item.readingP);
-  }
-
-  const snap: ScrollSnapshot = { scrollY, innerHeight: vh, scrollHeight };
-  for (const sub of metricsSubscribers) {
-    sub(snap);
-  }
+  return revealObserver;
 }
 
-function scheduleCoordinator() {
-  if (!coordinatorRaf && typeof window !== 'undefined') {
-    coordinatorRaf = window.requestAnimationFrame(runCoalescedFrame);
-  }
-}
-
-function ensureCoordinatorBound() {
-  if (coordinatorBound || typeof window === 'undefined') return;
-  coordinatorBound = true;
-  window.addEventListener('scroll', scheduleCoordinator, { passive: true });
-  window.addEventListener('resize', scheduleCoordinator, { passive: true });
-}
-
-function maybeUnbindCoordinator() {
-  if (
-    coordinatorBound &&
-    parallaxTargets.size === 0 &&
-    metricsSubscribers.size === 0 &&
-    typeof window !== 'undefined'
-  ) {
-    coordinatorBound = false;
-    if (coordinatorRaf) {
-      window.cancelAnimationFrame(coordinatorRaf);
-      coordinatorRaf = 0;
-    }
-    window.removeEventListener('scroll', scheduleCoordinator);
-    window.removeEventListener('resize', scheduleCoordinator);
-  }
-}
-
-export function useSectionParallax(
-  ref: RefObject<HTMLElement | null>,
-  onProgress?: (progress: number) => void,
-  resetKey?: string | number
-): void {
-  const reducedMotion = usePrefersReducedMotion();
-  const callbackRef = useRef(onProgress);
-  callbackRef.current = onProgress;
-
+/** Call once from the app root; picks up every `[data-reveal]` in the document. */
+export function useRevealAll(deps: unknown[] = []): void {
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    if (reducedMotion) {
-      el.style.setProperty('--sec-p', '1');
-      el.style.setProperty('--sec-shift', '0');
-      el.style.setProperty('--sec-read', '1');
-      callbackRef.current?.(1);
+    const observer = getRevealObserver();
+    const nodes = document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)');
+    if (!observer || prefersReducedMotion()) {
+      nodes.forEach((n) => n.classList.add('is-in'));
       return;
     }
-
-    const entry: ParallaxTarget = {
-      el,
-      onProgress: (p) => callbackRef.current?.(p),
-    };
-
-    parallaxTargets.add(entry);
-    ensureCoordinatorBound();
-    scheduleCoordinator();
-
-    return () => {
-      parallaxTargets.delete(entry);
-      maybeUnbindCoordinator();
-    };
-  }, [ref, reducedMotion, resetKey]);
+    nodes.forEach((n) => observer.observe(n));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 }
 
-export function useScrollMetrics(sectionIds: readonly string[]) {
-  const [progress, setProgress] = useState(0);
-  const [activeId, setActiveId] = useState<string>('top');
-
+/**
+ * Pauses looping decoration (clouds, twinkles, the van, ticker bands) while its
+ * `[data-loop]` block is off screen: CSS sees `.is-offscreen` and sets
+ * `animation-play-state: paused`, so phones stop compositing frames nobody sees.
+ */
+export function useLoopPause(deps: unknown[] = []): void {
   useEffect(() => {
-    const onFrame: MetricsSubscriber = ({ scrollY, innerHeight, scrollHeight }) => {
-      const scrollable = Math.max(1, scrollHeight - innerHeight);
-      const nextProgress = Math.min(1, Math.max(0, scrollY / scrollable));
-      setProgress((prev) => (Math.abs(prev - nextProgress) > 0.001 ? nextProgress : prev));
-
-      if (scrollY < 120) {
-        const first = sectionIds[0] ?? 'top';
-        setActiveId((prev) => (prev === first ? prev : first));
-        return;
-      }
-
-      if (scrollY + innerHeight >= scrollHeight - 40) {
-        const last = sectionIds[sectionIds.length - 1] ?? 'top';
-        setActiveId((prev) => (prev === last ? prev : last));
-        return;
-      }
-
-      const triggerY = scrollY + innerHeight * 0.36;
-      let current = sectionIds[0] ?? 'top';
-      for (const id of sectionIds) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top + scrollY <= triggerY) {
-          current = id;
-        }
-      }
-      setActiveId((prev) => (prev === current ? prev : current));
-    };
-
-    metricsSubscribers.add(onFrame);
-    ensureCoordinatorBound();
-    scheduleCoordinator();
-
-    return () => {
-      metricsSubscribers.delete(onFrame);
-      maybeUnbindCoordinator();
-    };
-  }, [sectionIds]);
-
-  return { progress, activeId };
+    if (typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) e.target.classList.toggle('is-offscreen', !e.isIntersecting);
+      },
+      { rootMargin: '120px 0px' }
+    );
+    document.querySelectorAll<HTMLElement>('[data-loop]').forEach((n) => io.observe(n));
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 }
 
-export function useCountUp(target: number, active: boolean, durationMs = 950): number {
-  const reducedMotion = usePrefersReducedMotion();
+/** True once the element has entered the viewport (one-shot). */
+export function useInView<T extends HTMLElement>(margin = '0px 0px -15% 0px') {
+  const ref = useRef<T | null>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || inView) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: margin }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [inView, margin]);
+  return { ref, inView };
+}
+
+/**
+ * Which section is under the reading line. State only changes when the
+ * section changes, never per scroll frame.
+ */
+export function useActiveSection(ids: readonly string[]): string {
+  const [active, setActive] = useState<string>(ids[0] ?? 'top');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const visible = new Map<string, boolean>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) visible.set(e.target.id, e.isIntersecting);
+        const current = ids.find((id) => visible.get(id));
+        if (current) setActive((prev) => (prev === current ? prev : current));
+      },
+      // a thin band 35% down the viewport acts as the reading line
+      { rootMargin: '-35% 0px -64% 0px', threshold: 0 }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [ids]);
+  return active;
+}
+
+/** Eased count-up, runs once per target and only while `active`. */
+export function useCountUp(target: number, active: boolean, durationMs = 1400): number {
   const [value, setValue] = useState(0);
-  const completedTargetRef = useRef<number | null>(null);
+  const doneRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!Number.isFinite(target) || target <= 0) {
       setValue(0);
       return;
     }
-    if (!active) {
-      return;
-    }
-    if (reducedMotion || completedTargetRef.current === target) {
-      completedTargetRef.current = target;
+    if (!active) return;
+    if (prefersReducedMotion() || doneRef.current === target) {
+      doneRef.current = target;
       setValue(target);
       return;
     }
-
-    let rafId = 0;
-    const from = completedTargetRef.current ?? 0;
+    let raf = 0;
+    const from = doneRef.current ?? 0;
     const start = performance.now();
-
     const step = (now: number) => {
-      const elapsed = now - start;
-      const t = Math.min(1, elapsed / durationMs);
-      if (t >= 1) {
-        completedTargetRef.current = target;
-        setValue(target);
-        return;
-      }
-      const eased = 1 - Math.pow(1 - t, 3);
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 4);
       setValue(Math.round(from + (target - from) * eased));
-      rafId = window.requestAnimationFrame(step);
+      if (t < 1) raf = requestAnimationFrame(step);
+      else doneRef.current = target;
     };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [target, active, durationMs, reducedMotion]);
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, active, durationMs]);
 
   return value;
 }

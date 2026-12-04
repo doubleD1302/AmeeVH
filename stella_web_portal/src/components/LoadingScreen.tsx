@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { usePrefersReducedMotion } from '../hooks/useMotion';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { prefersReducedMotion } from '../hooks/useMotion';
 
 export interface LoadingReadiness {
   fontsReady: boolean;
@@ -7,11 +7,7 @@ export interface LoadingReadiness {
   dataReady: boolean;
 }
 
-export function computeLoadingTarget({
-  fontsReady,
-  heroArtReady,
-  dataReady,
-}: LoadingReadiness): number {
+export function computeLoadingTarget({ fontsReady, heroArtReady, dataReady }: LoadingReadiness): number {
   let pct = 14;
   if (fontsReady) pct += 22;
   if (heroArtReady) pct += 32;
@@ -19,225 +15,170 @@ export function computeLoadingTarget({
   return Math.min(100, pct);
 }
 
-export function describeLoadingStage({
-  fontsReady,
-  heroArtReady,
-  dataReady,
-}: LoadingReadiness): string {
-  if (!fontsReady) return 'Đang nạp phông chữ MiSans Lục địa Nova…';
-  if (!heroArtReady) return 'Đang mở khung cảnh Cự Tháp Tinh Tú…';
-  if (!dataReady) return 'Đang đồng bộ gói Việt hóa từ GitHub…';
-  return 'Khởi hành đến Cự Tháp Tinh Tú!';
+export function describeLoadingStage({ fontsReady, heroArtReady, dataReady }: LoadingReadiness): string {
+  if (!fontsReady) return 'Đang nạp phông chữ Lục địa Nova…';
+  if (!heroArtReady) return 'Đang vén màn khung cảnh…';
+  if (!dataReady) return 'Đang lấy bản Việt hóa mới nhất từ GitHub…';
+  return 'Khởi hành tới Cự Tháp Tinh Tú!';
 }
 
 interface LoadingScreenProps extends LoadingReadiness {
-  onFinished: () => void;
+  /** Called when the curtain starts opening; the hero animates in from here. */
+  onOpen: () => void;
 }
 
-const MIN_HOLD_MS = 620;
-const HARD_TIMEOUT_MS = 2500;
-const EXIT_REVEAL_MS = 220;
-const EXIT_TOTAL_MS = 680;
+const LOGO_MASK = {
+  WebkitMaskImage: 'url("./assets/brand/logo-white.webp")',
+  maskImage: 'url("./assets/brand/logo-white.webp")',
+} as CSSProperties;
+const MIN_HOLD_MS = 650;
+const RUNES = 'STELLA SORA VIET HOA NOVA '.repeat(4);
+const CHECKS: Array<{ key: keyof LoadingReadiness; label: string }> = [
+  { key: 'fontsReady', label: 'Phông chữ tiếng Việt' },
+  { key: 'heroArtReady', label: 'Ảnh bìa mới nhất' },
+  { key: 'dataReady', label: 'Bản Việt hóa mới nhất' },
+];
+const HARD_TIMEOUT_MS = 3000;
+const REMOVE_AFTER_OPEN_MS = 800;
 
-export function LoadingScreen({
-  fontsReady,
-  heroArtReady,
-  dataReady,
-  onFinished,
-}: LoadingScreenProps) {
-  const reducedMotion = usePrefersReducedMotion();
-  const rootRef = useRef<HTMLDivElement | null>(null);
+/**
+ * Loading page: the camper van drives along the road as real assets finish
+ * (fonts, hero art, release data), then the screen splits diagonally.
+ * Only transform/opacity move; the progress loop stops as soon as it arrives.
+ */
+export function LoadingScreen({ fontsReady, heroArtReady, dataReady, onOpen }: LoadingScreenProps) {
+  const [reduced] = useState(prefersReducedMotion);
+  const [forced, setForced] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [shown, setShown] = useState(14);
+  const [phase, setPhase] = useState<'loading' | 'open' | 'gone'>('loading');
+  const shownRef = useRef(14);
 
-  const [forcedReady, setForcedReady] = useState(false);
-  const [minHoldPassed, setMinHoldPassed] = useState(false);
-  const [displayPct, setDisplayPct] = useState(14);
-  const [phase, setPhase] = useState<'loading' | 'exiting' | 'done'>('loading');
-
-  const effectiveFlags: LoadingReadiness = forcedReady
+  const flags: LoadingReadiness = forced
     ? { fontsReady: true, heroArtReady: true, dataReady: true }
     : { fontsReady, heroArtReady, dataReady };
-
-  const targetPct = computeLoadingTarget(effectiveFlags);
-  const stageText = describeLoadingStage(effectiveFlags);
-  const allReady =
-    effectiveFlags.fontsReady && effectiveFlags.heroArtReady && effectiveFlags.dataReady;
+  const target = computeLoadingTarget(flags);
+  const allReady = flags.fontsReady && flags.heroArtReady && flags.dataReady;
 
   useEffect(() => {
-    const holdTimer = window.setTimeout(
-      () => setMinHoldPassed(true),
-      reducedMotion ? 80 : MIN_HOLD_MS
-    );
-    const maxTimer = window.setTimeout(() => setForcedReady(true), HARD_TIMEOUT_MS);
+    document.documentElement.classList.add('is-loading');
+    const hold = window.setTimeout(() => setHeld(true), reduced ? 0 : MIN_HOLD_MS);
+    const force = window.setTimeout(() => setForced(true), HARD_TIMEOUT_MS);
     return () => {
-      window.clearTimeout(holdTimer);
-      window.clearTimeout(maxTimer);
+      window.clearTimeout(hold);
+      window.clearTimeout(force);
+      document.documentElement.classList.remove('is-loading');
     };
-  }, [reducedMotion]);
+  }, [reduced]);
 
+  // Ease the displayed percentage toward the target; stops when it gets there.
   useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const update = () => {
-      const w = window.innerWidth || 1;
-      const h = window.innerHeight || 1;
-      const dy = -0.16 * h;
-      const angle = (Math.atan2(dy, w) * 180) / Math.PI;
-      const len = Math.sqrt(w * w + dy * dy) + 6;
-      el.style.setProperty('--cut-angle', `${angle.toFixed(3)}deg`);
-      el.style.setProperty('--cut-len', `${len.toFixed(1)}px`);
-    };
-    update();
-    window.addEventListener('resize', update, { passive: true });
-    return () => window.removeEventListener('resize', update);
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      setDisplayPct(100);
+    // rAF does not run in a background tab; after the hard timeout (or with
+    // reduced motion) jump straight to the target so the page never stays covered
+    if (reduced || forced) {
+      shownRef.current = target;
+      setShown(target);
       return;
     }
-    let rafId = 0;
+    let raf = 0;
     const tick = () => {
-      setDisplayPct((prev) => {
-        if (prev >= targetPct) return prev;
-        const delta = Math.max(1.1, (targetPct - prev) * 0.14);
-        const next = Math.min(targetPct, prev + delta);
-        if (next < targetPct) rafId = window.requestAnimationFrame(tick);
-        return next;
-      });
+      const prev = shownRef.current;
+      if (prev >= target) return;
+      const next = Math.min(target, prev + Math.max(0.9, (target - prev) * 0.12));
+      shownRef.current = next;
+      setShown(next);
+      if (next < target) raf = requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [targetPct, reducedMotion]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, reduced, forced]);
 
   useEffect(() => {
-    if (phase !== 'loading') return;
-    if (allReady && minHoldPassed && displayPct >= 99.2) {
-      setDisplayPct(100);
-      setPhase('exiting');
-    }
-  }, [allReady, minHoldPassed, displayPct, phase]);
+    if (phase !== 'loading' || !allReady || !held || shown < 99.5) return;
+    setPhase('open');
+    document.documentElement.classList.remove('is-loading');
+    onOpen();
+  }, [phase, allReady, held, shown, onOpen]);
 
+  // Separate effect: the one above re-runs when phase changes, which would cancel this timer.
   useEffect(() => {
-    if (phase !== 'exiting') return;
-    const revealMs = reducedMotion ? 0 : EXIT_REVEAL_MS;
-    const totalMs = reducedMotion ? 60 : EXIT_TOTAL_MS;
-    const revealTimer = window.setTimeout(() => onFinished(), revealMs);
-    const doneTimer = window.setTimeout(() => setPhase('done'), totalMs);
-    return () => {
-      window.clearTimeout(revealTimer);
-      window.clearTimeout(doneTimer);
-    };
-  }, [phase, reducedMotion, onFinished]);
+    if (phase !== 'open') return;
+    const t = window.setTimeout(() => setPhase('gone'), reduced ? 0 : REMOVE_AFTER_OPEN_MS);
+    return () => window.clearTimeout(t);
+  }, [phase, reduced]);
 
-  if (phase === 'done') return null;
+  if (phase === 'gone') return null;
 
-  const roundedPct = Math.round(displayPct);
+  const pct = Math.round(shown);
+  const style = { '--p': shown / 100 } as CSSProperties;
 
   return (
     <div
-      ref={rootRef}
-      className={`ss-loader ${allReady ? 'ss-loader--ready' : ''} ${
-        phase === 'exiting' ? 'ss-loader--exiting' : ''
-      }`}
+      className={`loader loader--${phase}`}
       role="status"
       aria-live="polite"
-      aria-label={`Đang tải trang ${roundedPct}%`}
+      aria-label={`Đang tải trang ${pct}%`}
       data-testid="ss-loading-screen"
+      style={style}
     >
-      <div className="ss-loader-half ss-loader-half--top" aria-hidden="true" />
-      <div className="ss-loader-half ss-loader-half--bottom" aria-hidden="true" />
+      <div className="loader__half loader__half--a" aria-hidden="true" />
+      <div className="loader__half loader__half--b" aria-hidden="true" />
+      <div className="loader__slash" aria-hidden="true" />
 
-      {/* Rotating Nova Runic Seal */}
-      <div className="ss-loader-clockwork" aria-hidden="true">
-        <svg viewBox="0 0 1000 1000" className="ss-clockwork-svg">
-          <circle
-            cx="500"
-            cy="500"
-            r="430"
-            stroke="rgba(36, 64, 117, 0.14)"
-            strokeWidth="1.6"
-            strokeDasharray="10 12"
-            fill="none"
-          />
-          <circle
-            cx="500"
-            cy="500"
-            r="356"
-            stroke="rgba(15, 184, 201, 0.22)"
-            strokeWidth="1.4"
-            fill="none"
-          />
-          <polygon
-            points="500,126 534,466 874,500 534,534 500,874 466,534 126,500 466,466"
-            stroke="rgba(15, 184, 201, 0.18)"
-            strokeWidth="1.4"
-            fill="rgba(255, 255, 255, 0.25)"
-          />
-        </svg>
+      <div className="loader__runes" aria-hidden="true">
+        <span className="loader__rune-row">{RUNES}</span>
+        <span className="loader__rune-row loader__rune-row--b">{RUNES}</span>
       </div>
 
-      <div className="ss-loader-core">
-        <img
-          src="./assets/brand/logo-stella-sora.webp"
-          alt="Stella Sora"
-          className="ss-loader-logo"
-        />
-        <span className="ss-loader-runes" aria-hidden="true">
-          NOVA CONTINENT · STAR TOWER EXPEDITION
-        </span>
+      <div className="loader__hud" aria-hidden="true">
+        <i className="hud hud--tl" />
+        <i className="hud hud--tr" />
+        <i className="hud hud--bl" />
+        <i className="hud hud--br" />
+        <span className="loader__tag loader__tag--l">Việt hóa miễn phí</span>
+        <span className="loader__tag loader__tag--r">EN → VI · Global</span>
+      </div>
 
-        {/* Authentic Stella Sora Camper Van Road-Trip Track */}
-        <div className="ss-van-track-wrap" aria-hidden="true">
-          <div className="ss-van-rail" />
-          <div
-            className="ss-van-rail-fill"
-            style={{ width: `${Math.max(0, Math.min(100, displayPct))}%` }}
-          />
+      <div className="loader__core">
+        <div className="loader__mark" style={LOGO_MASK}>
+          <img src="./assets/brand/logo-white.webp" alt="Stella Sora" className="loader__logo" width={634} height={192} />
+          <span className="loader__sheen" aria-hidden="true" />
+        </div>
 
-          <span className="ss-van-pin ss-van-pin--start">
-            <img src="./assets/loading/pin_point_1.png" alt="" />
-          </span>
-          <span className="ss-van-pin ss-van-pin--mid1">
-            <img src="./assets/loading/pin_sign.png" alt="" />
-          </span>
-          <span className="ss-van-pin ss-van-pin--mid2">
-            <img src="./assets/loading/pin_point_2.png" alt="" />
-          </span>
-          <span className="ss-van-pin ss-van-pin--end">
-            <img src="./assets/loading/pin_point_1.png" alt="" />
-          </span>
-
-          <div
-            className="ss-van-actor"
-            style={{ left: `${Math.max(0, Math.min(100, displayPct))}%` }}
-          >
-            <div className="ss-van-star">
-              <img src="./assets/loading/van_star.png" alt="" />
-            </div>
-            <div className="ss-van-body">
-              <img src="./assets/loading/van_car.png" alt="" />
-            </div>
-            <div className="ss-van-smoke">
-              <span className="ss-smoke-puff ss-smoke-puff--1">
-                <img src="./assets/loading/van_smoke.png" alt="" />
-              </span>
-              <span className="ss-smoke-puff ss-smoke-puff--2">
-                <img src="./assets/loading/van_smoke.png" alt="" />
-              </span>
+        <div className="road" aria-hidden="true">
+          <div className="road__rail" />
+          <div className="road__fill" />
+          <img className="road__pin road__pin--0" src="./assets/loading/pin_point_1.png" alt="" />
+          <img className="road__pin road__pin--1" src="./assets/loading/pin_sign.png" alt="" />
+          <img className="road__pin road__pin--2" src="./assets/loading/pin_point_2.png" alt="" />
+          <img className="road__pin road__pin--3" src="./assets/loading/pin_point_1.png" alt="" />
+          <div className="road__lane">
+            {/* the camper van from the game's own transition screen (ui_transitionex) */}
+            <div className="van">
+              <span className="van__puff van__puff--1" />
+              <span className="van__puff van__puff--2" />
+              <img className="van__wheel van__wheel--rear" src="./assets/loading/van_wheel.png" alt="" />
+              <img className="van__wheel van__wheel--front" src="./assets/loading/van_wheel.png" alt="" />
+              <img className="van__body" src="./assets/loading/van_body.png" alt="" width={167} height={92} />
             </div>
           </div>
         </div>
-
-        <div className="ss-loader-row">
-          <span className="ss-loader-stage">{stageText}</span>
-          <span className="ss-loader-pct">{roundedPct}%</span>
-        </div>
+        <p className="loader__stage">{describeLoadingStage(flags)}</p>
       </div>
 
-      <div className="ss-loader-beam" aria-hidden="true" />
+      <ul className="loader__checks" aria-hidden="true">
+        {CHECKS.map((c) => (
+          <li key={c.key} className={flags[c.key] ? 'is-done' : ''}>
+            <i />
+            {c.label}
+          </li>
+        ))}
+      </ul>
+
+      <p className="loader__pct" aria-hidden="true">
+        {pct}
+        <small>%</small>
+      </p>
     </div>
   );
 }

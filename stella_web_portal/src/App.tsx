@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChangelogSection } from './components/ChangelogSection';
-import { CompanionWidget } from './components/CompanionWidget';
-import { DownloadDeck } from './components/DownloadDeck';
-import { FaqSection } from './components/FaqSection';
+import { Downloads } from './components/Downloads';
+import { Faq } from './components/Faq';
 import { Footer } from './components/Footer';
-import { GuideSection } from './components/GuideSection';
-import { HeroSection } from './components/HeroSection';
+import { Guide } from './components/Guide';
+import { HERO_COVER, HERO_FALLBACK, Hero } from './components/Hero';
 import { LoadingScreen } from './components/LoadingScreen';
-import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileDock } from './components/MobileDock';
 import { Navbar } from './components/Navbar';
-import { StarlightCanvas } from './components/StarlightCanvas';
-import { useScrollMetrics } from './hooks/useMotion';
+import { Notices } from './components/Notices';
+import { Ticker } from './components/Ticker';
+import { useActiveSection, useLoopPause, useRevealAll } from './hooks/useMotion';
 import {
   detectVisitorPlatform,
   loadBaselineSnapshot,
@@ -23,11 +22,29 @@ const SECTION_IDS = ['top', 'download', 'guide', 'changelog', 'faq'] as const;
 export function App() {
   const visitorPlatform = useMemo(() => detectVisitorPlatform(), []);
   const baselineRef = useRef<PortalReleaseData | null>(null);
-  const { progress: scrollProgress, activeId } = useScrollMetrics(SECTION_IDS);
-
+  const activeId = useActiveSection(SECTION_IDS);
+  const [introDone, setIntroDone] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
   const [heroArtReady, setHeroArtReady] = useState(false);
-  const [introFinished, setIntroFinished] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (fonts?.ready) void fonts.ready.then(() => alive && setFontsReady(true));
+    else setFontsReady(true);
+    // the loader waits for the cover; a missing synced cover falls back to the bundled art
+    const img = new Image();
+    img.onload = () => alive && setHeroArtReady(true);
+    img.onerror = () => {
+      if (img.src.endsWith(HERO_FALLBACK.slice(1))) {
+        if (alive) setHeroArtReady(true);
+      } else img.src = HERO_FALLBACK;
+    };
+    img.src = HERO_COVER;
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const [syncState, setSyncState] = useState<SyncState>({
     status: 'loading',
@@ -39,34 +56,6 @@ export function App() {
     notModified: false,
   });
 
-  useEffect(() => {
-    let active = true;
-
-    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
-      void document.fonts.ready.then(() => {
-        if (active) setFontsReady(true);
-      });
-    } else {
-      setFontsReady(true);
-    }
-
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 780;
-    const heroImg = new Image();
-    heroImg.onload = () => {
-      if (active) setHeroArtReady(true);
-    };
-    heroImg.onerror = () => {
-      if (active) setHeroArtReady(true);
-    };
-    heroImg.src = isMobile
-      ? './assets/art/hero-mobile-sky.webp'
-      : './assets/art/hero-monolith-sky.webp';
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const runSync = useCallback(async (force: boolean) => {
     setSyncState((prev) => ({ ...prev, syncing: true, errorMessage: null }));
     try {
@@ -75,16 +64,15 @@ export function App() {
         baseline = await loadBaselineSnapshot();
         baselineRef.current = baseline;
         if (baseline) {
-          const initialData = baseline;
+          const initial = baseline;
           setSyncState((prev) => ({
             ...prev,
             status: 'ready',
-            data: prev.data ?? initialData,
-            lastCheckedAt: prev.lastCheckedAt ?? initialData.syncedAt,
+            data: prev.data ?? initial,
+            lastCheckedAt: prev.lastCheckedAt ?? initial.syncedAt,
           }));
         }
       }
-
       const result = await syncWithGitHub(baseline, { force });
       setSyncState({
         status: 'ready',
@@ -110,45 +98,32 @@ export function App() {
     void runSync(false);
   }, [runSync]);
 
-  const handleLoaderFinished = useCallback(() => {
-    setIntroFinished(true);
-  }, []);
+  const hasData = syncState.data !== null;
+  useRevealAll([hasData]);
+  useLoopPause([hasData]);
 
-  const dataReady = syncState.status === 'ready' || syncState.status === 'error';
+  const onIntroDone = useCallback(() => setIntroDone(true), []);
+  const refresh = useCallback(() => void runSync(true), [runSync]);
 
   return (
     <>
       <LoadingScreen
         fontsReady={fontsReady}
         heroArtReady={heroArtReady}
-        dataReady={dataReady}
-        onFinished={handleLoaderFinished}
+        dataReady={syncState.status !== 'loading'}
+        onOpen={onIntroDone}
       />
-
-      <StarlightCanvas />
-
-      <Navbar
-        syncState={syncState}
-        onRefresh={() => void runSync(true)}
-        scrollProgress={scrollProgress}
-        activeSection={activeId}
-      />
-
-      <main className="ss-page-flow">
-        <HeroSection
-          syncState={syncState}
-          visitorPlatform={visitorPlatform}
-          revealed={introFinished}
-        />
-        <DownloadDeck syncState={syncState} visitorPlatform={visitorPlatform} />
-        <GuideSection defaultTab={visitorPlatform === 'android' ? 'android' : 'windows'} />
-        <ChangelogSection syncState={syncState} />
-        <FaqSection />
+      <Navbar activeSection={activeId} data={syncState.data} />
+      <main>
+        <Hero syncState={syncState} visitorPlatform={visitorPlatform} play={introDone} />
+        <Ticker data={syncState.data} />
+        <Downloads syncState={syncState} visitorPlatform={visitorPlatform} />
+        <Guide defaultTab={visitorPlatform === 'android' ? 'android' : 'windows'} />
+        <Notices syncState={syncState} onRefresh={refresh} />
+        <Faq defaultTab={visitorPlatform === 'android' ? 'android' : 'windows'} />
       </main>
-
       <Footer data={syncState.data} />
-      <CompanionWidget data={syncState.data} />
-      <MobileBottomNav activeSection={activeId} />
+      <MobileDock activeSection={activeId} data={syncState.data} visitorPlatform={visitorPlatform} />
     </>
   );
 }

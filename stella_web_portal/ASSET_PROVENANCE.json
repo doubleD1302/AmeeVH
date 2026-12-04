@@ -3,7 +3,7 @@
   "generated_at_utc": "2026-12-04T17:45:57.722674+00:00",
   "game_title": "Stella Sora (Global EN)",
   "policy": "100% read-only extraction from Persistent_Store/AssetBundles, Videos, dist/AssetBundles, and StellaSora_VietHoa curated assets. Zero modifications to game directories.",
-  "total_assets": 81,
+  "total_assets": 88,
   "assets": [
     {
       "kind": "unity_ingame_font",
@@ -15,6 +15,15 @@
       "output_sha256": "15cc99753014b131189194a21f4c00e999644f30188df64fe69f2f0ecc7742b0"
     },
     {
+      "kind": "web_font_woff2",
+      "source": "public/assets/fonts/NovaModern.otf",
+      "source_sha256": "15cc99753014b131189194a21f4c00e999644f30188df64fe69f2f0ecc7742b0",
+      "transform": "fontTools WOFF2 re-wrap, all glyphs kept (web delivery only)",
+      "output": "public/assets/fonts/NovaModern.woff2",
+      "bytes": 6552,
+      "output_sha256": "0b30a8e611939b5fd63421333a15edfd92590f265070c75914212b566fc57bfc"
+    },
+    {
       "kind": "unity_ingame_font",
       "source": "Persistent_Store/AssetBundles/font.unity3d#MiSansLatin-Bold",
       "source_sha256": "66e9a1bf056e7dbe42d4c60f43cd78ff3e90f7c0f34c03aa0615fe4f05568a28",
@@ -22,6 +31,15 @@
       "output": "public/assets/fonts/MiSansLatin-Bold.ttf",
       "bytes": 170348,
       "output_sha256": "379ac67b0d1388d3b16a68c90b20c1a9f64a1e23063e4f1a2d73ef89ee0f2859"
+    },
+    {
+      "kind": "web_font_woff2",
+      "source": "public/assets/fonts/MiSansLatin-Bold.ttf",
+      "source_sha256": "379ac67b0d1388d3b16a68c90b20c1a9f64a1e23063e4f1a2d73ef89ee0f2859",
+      "transform": "fontTools WOFF2 re-wrap, all glyphs kept (web delivery only)",
+      "output": "public/assets/fonts/MiSansLatin-Bold.woff2",
+      "bytes": 52120,
+      "output_sha256": "46c0383fbe92c6cfd06d632a2fb09a1fffb1f1a4b8c21e1e9650d446f8747d3f"
     },
     {
       "kind": "unity_ingame_font",
@@ -33,6 +51,15 @@
       "output_sha256": "72969a1289d07941bc39550b181c878445a8769ec582a70bc25983a59fffad75"
     },
     {
+      "kind": "web_font_woff2",
+      "source": "public/assets/fonts/MiSansLatin-Semibold.ttf",
+      "source_sha256": "72969a1289d07941bc39550b181c878445a8769ec582a70bc25983a59fffad75",
+      "transform": "fontTools WOFF2 re-wrap, all glyphs kept (web delivery only)",
+      "output": "public/assets/fonts/MiSansLatin-Semibold.woff2",
+      "bytes": 51420,
+      "output_sha256": "1628ec4c7ef524e18dc65baed29eabbcc25bc7100390078fef239808dda1fbde"
+    },
+    {
       "kind": "supplementary_body_font",
       "source": "launcher_v2/resources/fonts/BeVietnamPro-Regular.ttf",
       "source_sha256": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
@@ -42,6 +69,15 @@
       "output_sha256": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3"
     },
     {
+      "kind": "web_font_woff2",
+      "source": "public/assets/fonts/BeVietnamPro-Regular.ttf",
+      "source_sha256": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
+      "transform": "fontTools WOFF2 re-wrap, all glyphs kept (web delivery only)",
+      "output": "public/assets/fonts/BeVietnamPro-Regular.woff2",
+      "bytes": 38104,
+      "output_sha256": "50d484b479039ed46fbf167781e6c95e9351140c4f9dccdabe92a0d067190ce0"
+    },
+    {
       "kind": "supplementary_body_font",
       "source": "launcher_v2/resources/fonts/BeVietnamPro-Medium.ttf",
       "source_sha256": "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268",
@@ -49,6 +85,15 @@
       "output": "public/assets/fonts/BeVietnamPro-Medium.ttf",
       "bytes": 135980,
       "output_sha256": "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268"
+    },
+    {
+      "kind": "web_font_woff2",
+      "source": "public/assets/fonts/BeVietnamPro-Medium.ttf",
+      "source_sha256": "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268",
+      "transform": "fontTools WOFF2 re-wrap, all glyphs kept (web delivery only)",
+      "output": "public/assets/fonts/BeVietnamPro-Medium.woff2",
+      "bytes": 40256,
+      "output_sha256": "fdbb32b6584b4d3c7bb73b86aae6ef9b37bfe105418394632c4de924e904f2fd"
     },
     {
       "kind": "supplementary_body_font",
@@ -989,6 +1034,24 @@
       "output": "public/assets/audio/bgm_nova_main.mp3",
       "bytes": 2187970,
       "output_sha256": "90e5d63fb8c2dd59a0a1f6160012d839848420fdb7e0e3e80d6e84aaa72884d1"
+    },
+    {
+      "kind": "loading_sprite",
+      "source": "Persistent_Store/AssetBundles/ui_transitionex.unity3d#Sprite:Transition_Style_11_Car_01",
+      "source_sha256": "897f871c8448fab11577912af8137067581727194336d6004dffa7bbc636e6a2",
+      "transform": "UnityPy sprite export (read-only), PNG verbatim",
+      "output": "public/assets/loading/van_body.png",
+      "bytes": 7435,
+      "output_sha256": "897f871c8448fab11577912af8137067581727194336d6004dffa7bbc636e6a2"
+    },
+    {
+      "kind": "loading_sprite",
+      "source": "Persistent_Store/AssetBundles/ui_transitionex.unity3d#Sprite:Transition_Style_14_Wheel",
+      "source_sha256": "85698c387f15944266dab43025cf3edb0ad53cfff45196f3c67755a133c7171a",
+      "transform": "UnityPy sprite export (read-only), PNG verbatim",
+      "output": "public/assets/loading/van_wheel.png",
+      "bytes": 14571,
+      "output_sha256": "85698c387f15944266dab43025cf3edb0ad53cfff45196f3c67755a133c7171a"
     }
   ]
 }

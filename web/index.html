@@ -2,56 +2,86 @@
 <html lang="vi" class="notranslate" translate="no">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="google" content="notranslate" />
-    <title>Stella Sora Việt Hóa — Cổng Tải Bộ Cài Windows &amp; Android</title>
+    <title>Stella Sora Việt Hóa — Tải bản Việt hóa cho Windows &amp; Android</title>
     <meta
       name="description"
-      content="Cổng tải bộ cài Việt hóa Stella Sora chính thức của cộng đồng cho Windows PC (Yostar &amp; Steam) và Android (Local ADB). Giao diện chuẩn trong game, tự động đồng bộ phiên bản và thông báo mới nhất từ GitHub."
+      content="Bản Việt hóa cộng đồng cho Stella Sora Global: thoại cốt truyện, kỹ năng, đĩa nhạc và ảnh giao diện. Có cho Windows (Yostar &amp; Steam) và Android, tự cập nhật trong ứng dụng."
     />
-    <meta name="theme-color" content="#244075" />
+    <meta name="theme-color" content="#f4f7fb" />
     <link rel="icon" type="image/x-icon" href="./favicon.ico" />
     <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./assets/brand/app-icon.png" />
+    <link rel="preload" as="image" href="./assets/art/launcher-bg.webp" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/MiSansLatin-Bold.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/BeVietnamPro-Regular.woff2" crossorigin />
     <style>
       @font-face {
         font-family: 'StellaGame';
-        src: url('./assets/fonts/BeVietnamPro-Regular.ttf') format('truetype');
+        src: url('./assets/fonts/BeVietnamPro-Regular.woff2') format('woff2'), url('./assets/fonts/BeVietnamPro-Regular.ttf') format('truetype');
         font-weight: 400;
-        font-style: normal;
         font-display: swap;
       }
       @font-face {
         font-family: 'StellaGame';
-        src: url('./assets/fonts/BeVietnamPro-Medium.ttf') format('truetype');
+        src: url('./assets/fonts/BeVietnamPro-Medium.woff2') format('woff2'), url('./assets/fonts/BeVietnamPro-Medium.ttf') format('truetype');
         font-weight: 500;
-        font-style: normal;
         font-display: swap;
       }
       @font-face {
         font-family: 'StellaGame';
-        src: url('./assets/fonts/MiSansLatin-Semibold.ttf') format('truetype');
+        src: url('./assets/fonts/MiSansLatin-Semibold.woff2') format('woff2'), url('./assets/fonts/MiSansLatin-Semibold.ttf') format('truetype');
         font-weight: 600;
-        font-style: normal;
         font-display: swap;
       }
       @font-face {
         font-family: 'StellaGame';
-        src: url('./assets/fonts/MiSansLatin-Bold.ttf') format('truetype');
+        src: url('./assets/fonts/MiSansLatin-Bold.woff2') format('woff2'), url('./assets/fonts/MiSansLatin-Bold.ttf') format('truetype');
         font-weight: 700 900;
-        font-style: normal;
         font-display: swap;
       }
       @font-face {
         font-family: 'NovaRunic';
-        src: url('./assets/fonts/NovaModern.otf') format('opentype');
+        src: url('./assets/fonts/NovaModern.woff2') format('woff2'), url('./assets/fonts/NovaModern.otf') format('opentype');
         font-weight: 400;
-        font-style: normal;
         font-display: swap;
       }
+      html { background: #f4f7fb; }
+      @media (prefers-color-scheme: dark) { html:not([data-theme='light']) { background: #0a1224; } }
+      html[data-theme='dark'] { background: #0a1224; }
     </style>
-    <script type="module" crossorigin src="./chunks/index-Bb4SUD5j.js"></script>
-    <link rel="stylesheet" crossorigin href="./chunks/index-WUZPAxy3.css">
+    <script>
+      /* apply the saved theme before first paint so there is no light flash */
+      (function () {
+        /* lite mode for Android and low-end machines: set before first paint so the
+           heavy effects (blur, drifting clouds, parallax) are never started there */
+        try {
+          var n = navigator, c = n.connection || {};
+          var lite =
+            /Android/i.test(n.userAgent) ||
+            (n.deviceMemory && n.deviceMemory <= 4) ||
+            (n.hardwareConcurrency && n.hardwareConcurrency <= 4) ||
+            c.saveData === true ||
+            /(^|-)2g|3g/.test(c.effectiveType || '');
+          if (lite) document.documentElement.classList.add('perf-lite');
+        } catch (e) {}
+        /* the loading page always opens onto the hero: don't restore the old scroll
+           position on reload (it used to land visitors on the footer) */
+        try {
+          if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+          if (!location.hash) window.scrollTo(0, 0);
+        } catch (e) {}
+        try {
+          var t = localStorage.getItem('ssvh-theme');
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+          var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0a1224');
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./chunks/index-DB8jcWDL.js"></script>
+    <link rel="stylesheet" crossorigin href="./chunks/index-7UyNag2V.css">
   </head>
   <body>
     <div id="root"></div>

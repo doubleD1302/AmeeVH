@@ -6,6 +6,7 @@
   "description": "Cổng tải bộ cài Việt hóa Stella Sora (Windows PC Yostar/Steam & Android Local ADB), đồng bộ trực tiếp từ GitHub Releases và thông báo dự án, sử dụng tài nguyên gốc của Stella Sora.",
   "scripts": {
     "sync:github": "node scripts/sync-github.mjs",
+    "sync:bg": "python scripts/sync-launcher-bg.py",
     "sync:assets": "python scripts/prepare-game-assets.py",
     "sync:web": "node scripts/sync-web-target.mjs",
     "dev": "vite",

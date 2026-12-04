@@ -1,151 +1,80 @@
-import { type MouseEvent } from 'react';
-import { smoothScrollToSection } from '../hooks/useMotion';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import { scrollToSection } from '../hooks/useMotion';
 import { GITHUB_REPO_URL } from '../services/githubSync';
 import type { PortalReleaseData } from '../types/release';
-import { GameIcon } from './GameIcon';
-import { PlatformIcon } from './PlatformIcon';
-import { SocialIcon } from './SocialIcon';
+import { NAV_ITEMS } from './Navbar';
+import { SocialIcon, type SocialBrand } from './SocialIcon';
 
 interface FooterProps {
   data: PortalReleaseData | null;
 }
 
+/** Links and roles carried over from the original site's credits bar. */
+const DISCORD_URL = 'https://discord.gg/a7t5tEasu';
+
+interface Credit {
+  role: string;
+  who: ReactNode;
+  href?: string;
+  icon?: SocialBrand;
+}
+
+/** Credits, in the order the user asked for. Facebook entries show the account name. */
+const ROLL: Credit[] = [
+  { role: 'Tác giả', who: 'DoubleD1302', href: 'https://www.facebook.com/datnguyen.kei', icon: 'facebook' },
+  { role: 'Biên tập & Hiệu đính', who: 'H2SO4', href: 'https://www.facebook.com/DarciaLoyalServant/', icon: 'facebook' },
+  { role: 'Moderator', who: 'Antithesis & Traveler', href: 'https://www.facebook.com/profile.php?id=61594070187511', icon: 'facebook' },
+  { role: 'Mã nguồn', who: <>doubleD1302/<wbr />AmeeVH</>, href: GITHUB_REPO_URL, icon: 'github' },
+  { role: 'Cộng đồng', who: 'Discord', href: DISCORD_URL, icon: 'discord' },
+];
+
 export function Footer({ data }: FooterProps) {
-  const jump = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+  const go = (id: string) => (e: MouseEvent) => {
     e.preventDefault();
-    smoothScrollToSection(id);
+    scrollToSection(id);
   };
 
-  const win = data?.windows;
-  const adb = data?.android;
-
   return (
-    <footer className="ss-footer">
-      <div className="ss-container">
-        <div className="ss-footer-grid">
-          <div>
-            <img
-              src="./assets/brand/logo-white.webp"
-              alt="Stella Sora"
-              className="ss-footer-logo"
-            />
-            <p className="ss-footer-lead">
-              Dự án Việt hóa cộng đồng phi lợi nhuận dành cho người chơi Stella Sora (Global EN)
-              trên Windows PC và điện thoại Android.
-            </p>
-            <img
-              src="./assets/game/runes_white.png"
-              alt=""
-              aria-hidden="true"
-              style={{ height: 14, width: 'auto', opacity: 0.7 }}
-            />
-          </div>
-
-          <div>
-            <h3 className="ss-footer-heading">Điều hướng</h3>
-            <ul className="ss-footer-links">
-              <li>
-                <a href="#top" onClick={jump('top')}>
-                  Tổng quan Lục địa Nova
-                </a>
-              </li>
-              <li>
-                <a href="#download" onClick={jump('download')}>
-                  Tải bộ cài Windows &amp; Android
-                </a>
-              </li>
-              <li>
-                <a href="#guide" onClick={jump('guide')}>
-                  Cẩm nang cài đặt chi tiết
-                </a>
-              </li>
-              <li>
-                <a href="#changelog" onClick={jump('changelog')}>
-                  Bảng thông báo hệ thống
-                </a>
-              </li>
-              <li>
-                <a href="#faq" onClick={jump('faq')}>
-                  Câu hỏi thường gặp
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="ss-footer-heading">Tải nhanh &amp; Kiểm chứng</h3>
-            <ul className="ss-footer-links">
-              {win && (
-                <li>
-                  <a href={win.downloadUrl} download={win.fileName}>
-                    <PlatformIcon platform="windows" size={14} />
-                    <span>Windows PC (v{win.version})</span>
-                  </a>
-                </li>
-              )}
-              {adb && (
-                <li>
-                  <a href={adb.downloadUrl} download={adb.fileName}>
-                    <PlatformIcon platform="android" size={15} />
-                    <span>Android APK (v{adb.version})</span>
-                  </a>
-                </li>
-              )}
-              <li>
-                <a href="#download" onClick={jump('download')}>
-                  <GameIcon name="shield" size={15} />
-                  <span>Đối chiếu mã băm SHA-256</span>
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="ss-footer-heading">Đội ngũ &amp; Cộng đồng</h3>
-            <ul className="ss-footer-links">
-              <li>
-                <a
-                  href="https://www.facebook.com/datnguyen.kei"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <SocialIcon brand="facebook" size={15} />
-                  <span>Tác giả dự án (DoubleD1302)</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://discord.gg/stellasoravn"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <SocialIcon brand="discord" size={15} />
-                  <span>Discord cộng đồng</span>
-                </a>
-              </li>
-              <li>
-                <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">
-                  <SocialIcon brand="github" size={15} />
-                  <span>Kho phát hành AmeeVH</span>
-                </a>
-              </li>
-            </ul>
-          </div>
+    <footer className="foot">
+      <div className="wrap foot__top-row">
+        <div className="foot__brand">
+          <img src="./assets/brand/logo-white.webp" alt="Stella Sora" width={634} height={192} loading="lazy" />
+          <p>Bản Việt hóa miễn phí, do người chơi làm cho người chơi. Dành cho Stella Sora Global trên Windows và Android.</p>
         </div>
+        <ul className="roll" aria-label="Đội ngũ">
+          {ROLL.map((c, i) => (
+            <li key={c.role} className="roll__item" style={{ '--i': i } as CSSProperties}>
+              <span className="roll__role">{c.role}</span>
+              <a href={c.href} target="_blank" rel="noopener noreferrer" className="roll__who">
+                {c.icon && <SocialIcon brand={c.icon} size={15} />}
+                <span>{c.who}</span>
+                <span className="roll__go" aria-hidden="true">
+                  ↗
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-        <div className="ss-footer-bottom">
-          <span>
-            © 2026 Dự án Việt Hóa Stella Sora (AmeeVH) · Phi thương mại, không trực thuộc Yostar Games.
-            Hình ảnh, âm nhạc và tài nguyên gốc thuộc bản quyền ©Yostar Games.
-          </span>
-          <button
-            type="button"
-            className="ss-top-btn"
-            onClick={() => smoothScrollToSection('top')}
-          >
-            <span>VỀ ĐẦU TRANG ↑</span>
-          </button>
-        </div>
+      <div className="wrap foot__bar">
+        <nav className="foot__nav" aria-label="Liên kết cuối trang">
+          {NAV_ITEMS.map((n) => (
+            <a key={n.id} href={`#${n.id}`} onClick={go(n.id)}>
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <span className="foot__ver">
+          {data?.displayVersion ? `Bản v${data.displayVersion}` : 'Bản Việt hóa'} · dành cho game {data?.stats?.clientGameVersion ?? '2.1.1'}
+        </span>
+        <a href="#top" onClick={go('top')} className="foot__top">
+          Lên đầu trang <span aria-hidden="true">↑</span>
+        </a>
+        <p className="foot__legal">
+          © 2026 Dự án Việt Hóa Stella Sora (AmeeVH). Phi thương mại, không trực thuộc Yostar Games. Bản quyền tài nguyên &amp; nội dung gốc
+          thuộc về Yostar Games &amp; nhà phát triển.
+        </p>
       </div>
     </footer>
   );

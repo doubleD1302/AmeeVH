@@ -1,264 +1,174 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { smoothScrollToSection } from '../hooks/useMotion';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { scrollToSection } from '../hooks/useMotion';
+import { useTheme } from '../hooks/useTheme';
 import { GITHUB_RELEASES_URL } from '../services/githubSync';
-import type { SyncState } from '../types/release';
-import { GameIcon } from './GameIcon';
+import type { PortalReleaseData } from '../types/release';
+import { Logo } from './Logo';
 import { SocialIcon } from './SocialIcon';
 
 interface NavbarProps {
-  syncState: SyncState;
-  onRefresh: () => void;
-  scrollProgress: number;
   activeSection: string;
+  data: PortalReleaseData | null;
 }
 
-interface DiscTrack {
-  id: string;
-  title: string;
-  src: string;
-  cover: string;
-}
-
-const DISC_TRACKS: readonly DiscTrack[] = [
-  {
-    id: 'nova-main',
-    title: 'Đĩa Nhạc: Khúc Dạo Đầu Nova',
-    src: './assets/audio/bgm_nova_main.mp3',
-    cover: './assets/discs/disc-crisp-morning.webp',
-  },
-  {
-    id: 'crisp-morning',
-    title: '211001 · Bình Minh Trong Trẻo',
-    src: './assets/audio/disc_crisp_morning.ogg',
-    cover: './assets/discs/disc-crisp-morning.webp',
-  },
-  {
-    id: 'sunny-breeze',
-    title: '211002 · Gió Nắng Ban Mai',
-    src: './assets/audio/disc_sunny_breeze.ogg',
-    cover: './assets/discs/disc-sunny-breeze.webp',
-  },
-];
-
-const NAV_ITEMS = [
-  { id: 'top', label: 'Tổng quan', sprite: './assets/game/icon_home.png', wide: false },
-  { id: 'download', label: 'Tải bộ cài', sprite: './assets/game/icon_download.png', wide: false },
-  { id: 'guide', label: 'Hướng dẫn', sprite: './assets/game/icon_handbook.png', wide: true },
-  { id: 'changelog', label: 'Thông báo', sprite: './assets/game/icon_notice.png', wide: false },
-  { id: 'faq', label: 'Hỏi đáp', sprite: './assets/game/icon_help.png', wide: false },
+const TRACKS = [
+  { title: 'Khúc dạo đầu Nova', src: './assets/audio/bgm_nova_main.mp3' },
+  { title: 'Bình minh trong trẻo', src: './assets/audio/disc_crisp_morning.ogg' },
+  { title: 'Gió nắng ban mai', src: './assets/audio/disc_sunny_breeze.ogg' },
 ] as const;
 
-export function Navbar({
-  syncState,
-  onRefresh,
-  scrollProgress,
-  activeSection,
-}: NavbarProps) {
-  const [scrolled, setScrolled] = useState(false);
-  const [trackIndex, setTrackIndex] = useState(0);
+export const NAV_ITEMS = [
+  { id: 'top', label: 'Trang chủ' },
+  { id: 'download', label: 'Tải về' },
+  { id: 'guide', label: 'Cài đặt' },
+  { id: 'changelog', label: 'Thông báo' },
+  { id: 'faq', label: 'Hỏi đáp' },
+] as const;
+
+export function Navbar({ activeSection, data }: NavbarProps) {
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const [solid, setSolid] = useState(false);
+  const [track, setTrack] = useState(0);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const { theme, toggle: toggleTheme } = useTheme();
 
+  // Solid bar once the page leaves the very top. IntersectionObserver, no scroll listener.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setSolid(!e?.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
+  useEffect(() => () => audioRef.current?.pause(), []);
+
+  // The cyan tab slides under whichever section is on screen: measure the active
+  // link and hand its box to CSS (one transform transition, no layout animation).
+  const linksRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const host = linksRef.current;
+    if (!host) return;
+    const place = () => {
+      const a = host.querySelector<HTMLElement>('.nav__link.is-active');
+      host.style.setProperty('--ink-x', `${a ? a.offsetLeft : 0}px`);
+      host.style.setProperty('--ink-w', `${a ? a.offsetWidth : 0}px`);
+      host.classList.toggle('has-ink', Boolean(a));
     };
-  }, []);
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(place);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [activeSection]);
 
-  const currentTrack = DISC_TRACKS[trackIndex] ?? DISC_TRACKS[0];
-
-  const loadAndPlay = (nextIdx: number, shouldPlay: boolean) => {
+  const play = (idx: number) => {
     let audio = audioRef.current;
     if (!audio) {
       audio = new Audio();
       audio.loop = true;
-      audio.volume = 0.52;
+      audio.volume = 0.5;
       audio.addEventListener('play', () => setPlaying(true));
       audio.addEventListener('pause', () => setPlaying(false));
       audioRef.current = audio;
     }
-    const target = DISC_TRACKS[nextIdx] ?? DISC_TRACKS[0];
-    if (!audio.src.endsWith(target.src.replace('./', '/'))) {
-      audio.src = target.src;
-    }
-    if (shouldPlay) {
-      void audio.play().catch(() => setPlaying(false));
-    } else {
-      audio.pause();
-    }
+    const src = TRACKS[idx].src;
+    if (!audio.src.endsWith(src.slice(1))) audio.src = src;
+    void audio.play().catch(() => setPlaying(false));
   };
 
-  const togglePlay = () => {
-    if (playing) {
-      audioRef.current?.pause();
-    } else {
-      loadAndPlay(trackIndex, true);
-    }
+  const toggle = () => (playing ? audioRef.current?.pause() : play(track));
+  const next = () => {
+    const n = (track + 1) % TRACKS.length;
+    setTrack(n);
+    play(n);
   };
 
-  const switchDisc = () => {
-    const nextIdx = (trackIndex + 1) % DISC_TRACKS.length;
-    setTrackIndex(nextIdx);
-    loadAndPlay(nextIdx, true);
-  };
-
-  const handleNavClick = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+  const go = (id: string) => (e: MouseEvent) => {
     e.preventDefault();
-    smoothScrollToSection(id);
+    scrollToSection(id);
   };
-
-  const versionLabel = syncState.data?.displayVersion
-    ? `v${syncState.data.displayVersion}`
-    : '…';
-
-  const noticeCount = syncState.data?.announcements?.length ?? 0;
-
-  const statusText = syncState.syncing
-    ? 'Đang đồng bộ…'
-    : syncState.source === 'live'
-      ? 'GitHub: Sẵn sàng'
-      : 'Bản lưu sẵn';
-
-  const dotClass = syncState.syncing
-    ? 'ss-status-dot--syncing'
-    : syncState.source === 'live'
-      ? 'ss-status-dot--live'
-      : 'ss-status-dot--muted';
 
   return (
-    <header className={`ss-nav ${scrolled ? 'ss-nav--scrolled' : ''}`}>
-      <div className="ss-container ss-nav-inner">
-        <a
-          href="#top"
-          onClick={handleNavClick('top')}
-          className="ss-brand"
-          aria-label="Stella Sora Việt Hóa"
-        >
-          <img
-            src="./assets/game/star_prismatic.png"
-            alt=""
-            aria-hidden="true"
-            className="ss-brand-star"
-          />
-          <img
-            src="./assets/brand/logo-white.webp"
-            alt="Stella Sora"
-            className="ss-brand-logo"
-          />
-          <span className="ss-brand-tag">
-            <span>Việt Hóa</span>
-            <span className="ss-brand-ver">{versionLabel}</span>
-          </span>
-        </a>
-
-        <nav className="ss-nav-links" aria-label="Điều hướng chính">
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              onClick={handleNavClick(item.id)}
-              className={`ss-nav-link ${activeSection === item.id ? 'ss-nav-link--active' : ''}`}
-            >
-              <img
-                src={item.sprite}
-                alt=""
-                aria-hidden="true"
-                className={`ss-nav-sprite ${item.wide ? 'ss-nav-sprite--wide' : ''}`}
-              />
-              <span>{item.label}</span>
-              {item.id === 'changelog' && noticeCount > 0 && (
-                <span className="ss-nav-badge">{Math.min(noticeCount, 9)}</span>
-              )}
-            </a>
-          ))}
-        </nav>
-
-        <div className="ss-nav-actions">
-          {/* Interactive In-Game Runic Vinyl Disc Mini-Turntable */}
-          <div className="ss-disc-player" role="group" aria-label="Máy phát Đĩa Nhạc Stella Sora">
-            <button
-              type="button"
-              className="ss-disc-toggle"
-              onClick={togglePlay}
-              aria-pressed={playing}
-              aria-label={playing ? 'Tạm dừng Đĩa Nhạc Stella Sora' : 'Phát Đĩa Nhạc Stella Sora'}
-              title={`${playing ? 'Đang phát' : 'Bấm để nghe'} — ${currentTrack.title}`}
-            >
-              <span className="ss-disc-vinyl-wrap">
-                <img
-                  src="./assets/discs/vinyl-disc.webp"
-                  alt=""
-                  aria-hidden="true"
-                  className={`ss-disc-vinyl ${playing ? 'ss-disc-vinyl--spinning' : ''}`}
-                />
-                <img
-                  src={currentTrack.cover}
-                  alt=""
-                  aria-hidden="true"
-                  className="ss-disc-cover-dot"
-                />
-              </span>
-              <span className="ss-disc-title">{currentTrack.title}</span>
-            </button>
-            <button
-              type="button"
-              className="ss-disc-next"
-              onClick={switchDisc}
-              aria-label="Đổi Đĩa Nhạc kế tiếp"
-              title="Đổi sang Đĩa Nhạc khác trong game"
-            >
-              <GameIcon name="music" size={13} />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="ss-sync-pill"
-            onClick={onRefresh}
-            disabled={syncState.syncing}
-            title="Kiểm tra lại phiên bản và thông báo mới trên GitHub"
-          >
-            <span className={`ss-status-dot ${dotClass}`} aria-hidden="true" />
-            <span>{statusText}</span>
-            <GameIcon
-              name="refresh"
-              size={13}
-              className={syncState.syncing ? 'ss-icon-spin' : ''}
-            />
-          </button>
-
-          <a
-            href={GITHUB_RELEASES_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ss-repo-btn"
-            aria-label="Mở trang phát hành trên GitHub"
-          >
-            <SocialIcon brand="github" size={15} />
-            <span className="ss-repo-btn-label">GitHub</span>
+    <>
+      <div ref={sentinelRef} className="nav-sentinel" aria-hidden="true" />
+      <header className={`nav ${solid ? 'nav--solid' : ''}`}>
+        <div className="wrap nav__inner">
+          <a href="#top" onClick={go('top')} className="nav__brand" aria-label="Stella Sora Việt Hóa — về đầu trang">
+            <Logo className="nav__logo" />
+            <span className="nav__vh">Việt Hóa</span>
           </a>
-        </div>
-      </div>
 
-      <div className="ss-nav-progress-track" aria-hidden="true">
-        {syncState.syncing ? (
-          <div className="ss-nav-sync-scan" />
-        ) : (
-          <div
-            className="ss-nav-progress-bar"
-            style={{ transform: `scaleX(${scrollProgress})` }}
-          />
-        )}
-      </div>
-    </header>
+          <nav className="nav__links" aria-label="Điều hướng chính" ref={linksRef}>
+            <span className="nav__ink" aria-hidden="true" />
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={go(item.id)}
+                className={`nav__link ${activeSection === item.id ? 'is-active' : ''}`}
+                aria-current={activeSection === item.id ? 'true' : undefined}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="nav__tools">
+            <div className={`disc ${playing ? 'is-playing' : ''}`}>
+              <button
+                type="button"
+                className="disc__btn"
+                onClick={toggle}
+                aria-pressed={playing}
+                aria-label={playing ? `Tạm dừng nhạc: ${TRACKS[track].title}` : 'Bật nhạc nền trong game'}
+                title={playing ? TRACKS[track].title : 'Bật nhạc nền'}
+              >
+                <img src="./assets/discs/vinyl-disc.webp" alt="" className="disc__vinyl" width={36} height={36} />
+                <span className="disc__eq" aria-hidden="true">
+                  <i /><i /><i />
+                </span>
+              </button>
+              {playing && (
+                <button type="button" className="disc__next" onClick={next} aria-label="Bài kế tiếp" title="Bài kế tiếp">
+                  ›
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="nav__icon theme-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              title={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+                <g className="theme-btn__sun">
+                  <circle cx="12" cy="12" r="4.2" />
+                  <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+                </g>
+                <path className="theme-btn__moon" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z" />
+              </svg>
+            </button>
+
+            <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" className="nav__icon" aria-label="Trang phát hành trên GitHub">
+              <SocialIcon brand="github" size={18} />
+            </a>
+
+            <a href="#download" onClick={go('download')} className="nav__cta">
+              <span className="nav__cta-arrow" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 4v13M6 11l6 6 6-6M5 21h14" />
+                </svg>
+              </span>
+              Tải {data?.displayVersion ? `v${data.displayVersion}` : 'ngay'}
+            </a>
+          </div>
+          <div className="nav__progress" aria-hidden="true" />
+        </div>
+      </header>
+    </>
   );
 }
