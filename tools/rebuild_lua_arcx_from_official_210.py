@@ -29,6 +29,7 @@ import difflib
 import hashlib
 import json
 import shutil
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -93,23 +94,63 @@ def collect_pairs(orig_enc: bytes, vi_enc: bytes):
     return pairs
 
 
-def load_overlay(paths):
+AVG_UI_TEXT_HASH = 0x3E63762A97AC2700
+
+
+def load_overlay_with_splits(paths):
+    """Load Lua overlays without stripping edge whitespace, isolating AvgUIText SEX4 split."""
     per_file = collections.defaultdict(dict)
+    avg_ui_sex4_vi = None
     for p in paths:
         for line in Path(p).read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             r = json.loads(line)
             parts = str(r.get("id", "")).split(":", 3)
-            vi = (r.get("text_vi") or "").strip()
-            src = ((r.get("source") or {}).get("source_text") or "").strip()
-            if len(parts) != 4 or parts[1] != "lua" or not vi or not src or r.get("status") == "Giữ EN":
+            vi = r.get("text_vi") or ""
+            src = r.get("text_en")
+            if src is None:
+                src = (r.get("source") or {}).get("source_text") or ""
+            if (
+                len(parts) != 4
+                or parts[1] != "lua"
+                or not vi
+                or not src
+                or not vi.strip()
+                or not src.strip()
+                or r.get("status") == "Giữ EN"
+            ):
                 continue
-            per_file[int(parts[2], 16)][src] = vi
-    return per_file
+            h_int = int(parts[2], 16)
+            if h_int == AVG_UI_TEXT_HASH and r.get("locator") == "key/SEX/==SEX4==/0":
+                avg_ui_sex4_vi = vi
+                continue
+            per_file[h_int][src] = vi
+    return per_file, avg_ui_sex4_vi
+
+
+def load_overlay(paths):
+    return load_overlay_with_splits(paths)[0]
+
+
+def apply_avg_ui_k99_split(proto, sex4_vi: str) -> None:
+    """Split shared K[75] in AvgUIText.lua so pc=91 stays K[75] and pc=96 uses new K[99]."""
+    assert proto["sizecode"] == 136, f"Expected 136 insts in AvgUIText.lua, got {proto['sizecode']}"
+    assert len(proto["constants"]) == 99, f"Expected 99 constants in AvgUIText.lua, got {len(proto['constants'])}"
+    insts = list(struct.unpack("<136I", proto["code"]))
+    op91, bx91 = insts[91] & 63, insts[91] >> 14
+    op96, bx96 = insts[96] & 63, insts[96] >> 14
+    assert op91 == 1 and bx91 == 75, f"Unexpected pc=91: op={op91}, bx={bx91}"
+    assert op96 == 1 and bx96 == 75, f"Unexpected pc=96: op={op96}, bx={bx96}"
+    b4 = sex4_vi.encode("utf-8")
+    n4 = len(b4) + 1
+    proto["constants"].append((4, (0xFF if n4 >= 0xFF else n4, b4)))
+    insts[96] = (insts[96] & 0x3FFF) | (99 << 14)
+    proto["code"] = struct.pack("<136I", *insts)
 
 
 def patch_proto(proto, table, used):
+    """Patch string constants, preferring exact match and preserving exact edge whitespace."""
     new = []
     for kind, val in proto["constants"]:
         if kind in STR_KINDS:
@@ -117,11 +158,17 @@ def patch_proto(proto, table, used):
                 s = val[1].decode("utf-8")
             except Exception:
                 s = None
+            if s is not None and s in table:
+                data = table[s].encode("utf-8")
+                n = len(data) + 1
+                new.append((kind, (0xFF if n >= 0xFF else n, data)))
+                used.add(s)
+                continue
             key = s.strip() if s is not None else None
             if key and key in table:
-                lpad = len(s) - len(s.lstrip())
-                rpad = len(s) - len(s.rstrip())
-                data = (" " * lpad + table[key] + " " * rpad).encode("utf-8")
+                leading = s[: len(s) - len(s.lstrip())]
+                trailing = s[len(s.rstrip()) :]
+                data = (leading + table[key] + trailing).encode("utf-8")
                 n = len(data) + 1
                 new.append((kind, (0xFF if n >= 0xFF else n, data)))
                 used.add(key)
@@ -144,7 +191,7 @@ def main() -> int:
     off_arc, off = load(args.official)
     _, old = load(args.old_vi)
     _, orig = load(args.en_orig)
-    overlay = load_overlay(args.overlay)
+    overlay, avg_ui_sex4_vi = load_overlay_with_splits(args.overlay)
 
     file_pairs = {}
     for h, (_, enc) in old.items():
@@ -184,7 +231,10 @@ def main() -> int:
             table.update(overlay.get(h, {}))
             used = set()
             patch_proto(proto, table, used)
-            if used:
+            if h == AVG_UI_TEXT_HASH and avg_ui_sex4_vi is not None:
+                apply_avg_ui_k99_split(proto, avg_ui_sex4_vi)
+                stats["avg_ui_k99_split"] += 1
+            if used or (h == AVG_UI_TEXT_HASH and avg_ui_sex4_vi is not None):
                 payload = xxtea_encrypt(hdr + bytes([up]) + serialize_proto(proto), XXTEA_KEY)
                 stats["files_patched"] += 1
                 stats["strings_replaced_distinct"] += len(used)

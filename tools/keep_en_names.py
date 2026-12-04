@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from arcx_adapter import ArcxArchive, XXTEA_KEY, repack_archive, xxtea_decrypt, xxtea_encrypt  # noqa: E402
 
 DEFAULT_TARGET = ROOT / "dist" / "data_patched_vi.arcx"
-DEFAULT_OFFICIAL = ROOT / "work" / "official_211_2611251801" / "Tables" / "data.arcx"
+DEFAULT_OFFICIAL = ROOT / "work" / "official_220_2612041401" / "Tables" / "data.arcx"
 
 # Hash bảng ngôn ngữ EN trong data.arcx
 H = {

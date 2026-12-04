@@ -51,6 +51,15 @@ _FALLBACK_HTTP_FAMILY = (
     (lambda c: 400 <= c <= 499, "E-HTTP-4XX"),
 )
 
+_VARIANT_LABELS: dict[str, str] = {
+    "default": "Bản chuẩn (AmeeVH)",
+    "h2so4": "Bản H2SO4",
+}
+
+
+def _normalize_variant(value: Any) -> str:
+    return "h2so4" if str(value or "").strip().lower() == "h2so4" else "default"
+
 
 def _get_error_catalog():
     pkg = __package__
@@ -387,9 +396,11 @@ def translation_state(sync, game) -> dict[str, Any]:
     if blocker:
         return _blocked(*blocker)
     version = sync.get("translation_version")
+    selected_variant = _normalize_variant(sync.get("translation_variant"))
+    target_label = _VARIANT_LABELS[selected_variant]
     receipt = getattr(game, "installed_receipt", None)
     if not getattr(game, "installed", False):
-        return _blocked("E-NO-GAME-FOLDER", f"Bản Việt hoá: {version}")
+        return _blocked("E-NO-GAME-FOLDER", f"Bản Việt hoá: {version}", target_variant=selected_variant)
     local_game = str(getattr(game, "version", "") or "").strip()
     local_res = str(getattr(game, "resource_version", "") or "").strip()
     decl_game = str(sync.get("translation_game") or "").strip()
@@ -401,6 +412,7 @@ def translation_state(sync, game) -> dict[str, Any]:
             "E-PKG-MISMATCH",
             detail,
             version=version,
+            target_variant=selected_variant,
             mismatch_kind=diag["kind"],
             local_game=diag["local_game"],
             local_resource=diag["local_res"],
@@ -413,29 +425,51 @@ def translation_state(sync, game) -> dict[str, Any]:
     else:
         version_note = "Phiên bản game hoặc tài nguyên chưa đọc được đầy đủ; chưa xác minh tương thích."
     if version_parts(version) is None:
-        return _blocked("E-MANIFEST-VERSION", f"Phiên bản trong bảng kê: {version!r}")
+        return _blocked("E-MANIFEST-VERSION", f"Phiên bản trong bảng kê: {version!r}", target_variant=selected_variant)
     if getattr(game, "receipt_stale", False):
         return {
             "available": True,
             "can_install": True,
+            "is_variant_switch": False,
+            "target_variant": selected_variant,
             "message": f"Game vừa cập nhật tệp gốc — cần bấm Cập nhật Việt hoá ({version}) để áp dụng lại. {version_note}",
             "version": version,
             "version_note": version_note,
         }
     if not receipt:
+        fresh_prefix = f"Bản Việt hoá ({target_label}): {version}" if selected_variant == "h2so4" else f"Bản Việt hoá: {version}"
         return {
             "available": False,
             "can_install": True,
-            "message": f"Bản Việt hoá: {version}. Chưa có biên bản cài để đối chiếu phiên bản. {version_note}",
+            "is_variant_switch": False,
+            "target_variant": selected_variant,
+            "message": f"{fresh_prefix}. Chưa có biên bản cài để đối chiếu phiên bản. {version_note}",
+            "version": version,
             "version_note": version_note,
         }
     current = receipt.get("version")
     if version_parts(version) is None or version_parts(current) is None:
-        return _blocked("E-MANIFEST-VERSION", f"Đã cài {current!r}, bảng kê {version!r}")
+        return _blocked("E-MANIFEST-VERSION", f"Đã cài {current!r}, bảng kê {version!r}", target_variant=selected_variant)
+    installed_variant = _normalize_variant(receipt.get("translation_variant"))
+    installed_label = _VARIANT_LABELS[installed_variant]
+    if selected_variant != installed_variant:
+        return {
+            "available": True,
+            "can_install": True,
+            "is_variant_switch": True,
+            "target_variant": selected_variant,
+            "installed_variant": installed_variant,
+            "version": version,
+            "version_note": version_note,
+            "message": f"Đang dùng {installed_label} ({current}) — sẵn sàng chuyển sang {target_label} ({version}). {version_note}",
+        }
     if newer(version, current):
         return {
             "available": True,
             "can_install": True,
+            "is_variant_switch": False,
+            "target_variant": selected_variant,
+            "installed_variant": installed_variant,
             "message": f"Có bản Việt hoá {version} mới hơn bản đã cài {current}. {version_note}",
             "version": version,
             "version_note": version_note,
@@ -448,6 +482,9 @@ def translation_state(sync, game) -> dict[str, Any]:
             return {
                 "available": True,
                 "can_install": True,
+                "is_variant_switch": False,
+                "target_variant": selected_variant,
+                "installed_variant": installed_variant,
                 "message": f"Có bản vá dữ liệu/hình ảnh mới trong gói {version}! Bấm Cập nhật Việt hoá để đồng bộ. {version_note}",
                 "version": version,
                 "version_note": version_note,
@@ -455,8 +492,18 @@ def translation_state(sync, game) -> dict[str, Any]:
         return {
             "available": False,
             "can_install": True,
+            "is_variant_switch": False,
+            "target_variant": selected_variant,
+            "installed_variant": installed_variant,
             "message": f"Bản đã cài: {current} (mới nhất). Bạn có thể bấm Cài lại để làm mới dữ liệu. {version_note}",
             "version": version,
             "version_note": version_note,
         }
-    return _blocked("E-DOWNGRADE", f"Đã cài {current}, bảng kê {version}", version=version, version_note=version_note)
+    return _blocked(
+        "E-DOWNGRADE",
+        f"Đã cài {current}, bảng kê {version}",
+        version=version,
+        target_variant=selected_variant,
+        installed_variant=installed_variant,
+        version_note=version_note,
+    )

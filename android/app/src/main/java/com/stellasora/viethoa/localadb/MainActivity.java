@@ -41,7 +41,7 @@ public final class MainActivity extends Activity implements LauncherService.List
  private long lastResumeDetectAt;
 
  private final Set<String> allowed = new HashSet<>(Arrays.asList(
-   "state", "sync", "saveSettings", "setTheme", "setAutoDisableWirelessAdb", "resetChannel", "probeNetwork",
+   "state", "sync", "saveSettings", "setTheme", "setTranslationVariant", "setAutoDisableWirelessAdb", "resetChannel", "probeNetwork",
    "pair", "connect", "autoConnect", "disconnect", "disableWirelessAdb",
    "startPairingNotification", "cancelPairing", "detect", "install", "verify", "restore", "recover",
    "checkUpdate", "installUpdate", "checkOfficialUpdate", "guardRestore",
@@ -217,6 +217,14 @@ public final class MainActivity extends Activity implements LauncherService.List
   if (loaded) emitState();
  }
 
+ static String installDialogTitle(String selectedVariant, boolean variantSwitch) {
+  String norm = Store.normalizeVariant(selectedVariant);
+  if (variantSwitch) {
+   return "Chuyển sang " + Store.variantLabel(norm);
+  }
+  return "Cài Việt hoá Android — " + Store.variantShortLabel(norm);
+ }
+
  private static boolean trusted(Uri uri) {
   return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) && (uri.getPort() == -1 || uri.getPort() == 443);
  }
@@ -254,6 +262,19 @@ public final class MainActivity extends Activity implements LauncherService.List
      String theme = Store.normalizeTheme(args.optString("theme", "system"));
      Store.saveTheme(this, theme);
      applySystemChromeTheme();
+     emitState();
+     break;
+    }
+    case "setTranslationVariant": {
+     JSONObject snap = LauncherService.snapshot(this);
+     if (snap.optBoolean("busy")) {
+      showMessage("Đang có thao tác", "Hãy chờ thao tác hiện tại hoàn tất trước khi đổi bản dịch.", false);
+      emitState();
+      break;
+     }
+     String variant = Store.normalizeVariant(args.optString("variant", "default"));
+     Store.saveTranslationVariant(this, variant);
+     LauncherService.onTranslationVariantChanged(this, variant);
      emitState();
      break;
     }
@@ -411,11 +432,25 @@ public final class MainActivity extends Activity implements LauncherService.List
      JSONObject state = LauncherService.snapshot(this);
      if (state.optBoolean("busy")) throw new IOException("Đang có thao tác. Hãy chờ hoàn tất.");
      String root = state.getJSONObject("game").optString("root", "Chưa xác định");
-     String text = action.equals("install") ? "Chỉ cài các tệp Android khớp phiên bản và SHA256. Gói Windows sẽ bị từ chối."
+     JSONObject payloadObj = state.optJSONObject("payload");
+     JSONObject cfgObj = state.optJSONObject("config");
+     String selectedVariant = Store.normalizeVariant(
+       (payloadObj != null && !payloadObj.optString("selectedVariant").isEmpty())
+         ? payloadObj.optString("selectedVariant")
+         : (cfgObj != null ? cfgObj.optString("translationVariant", Store.translationVariant(this)) : Store.translationVariant(this))
+     );
+     boolean variantSwitch = payloadObj != null && payloadObj.optBoolean("variantSwitch", false);
+     String title = action.equals("install") ? installDialogTitle(selectedVariant, variantSwitch)
+       : action.equals("restore") ? "Khôi phục dữ liệu gốc Yostar" : "Phục hồi thao tác";
+     String text = action.equals("install")
+       ? ("Gói cài đặt: " + Store.variantLabel(selectedVariant) + ".\n"
+         + (variantSwitch
+           ? "Các tệp dùng chung đã xác minh SHA256 trong bộ nhớ đệm sẽ được tái sử dụng ngay không cần tải lại."
+           : "Chỉ cài các tệp Android khớp phiên bản và SHA256. Gói Windows sẽ bị từ chối."))
        : action.equals("restore") ? "Đối chiếu toàn bộ tệp game với bảng kê gốc ss_and.mani (MD5), tự tải lại đúng bản gốc từ máy chủ Yostar nếu backup thiếu/lệch và dọn bộ nhớ tạm cập nhật (Temporary_Store) để tránh lỗi Patch file verification failed."
        : "Đọc nhật ký và phục hồi thao tác bị ngắt. Không dùng backup của thiết bị khác.";
      dialogBuilder()
-       .setTitle(action.equals("install") ? "Cài Việt hoá Android" : action.equals("restore") ? "Khôi phục dữ liệu gốc Yostar" : "Phục hồi thao tác")
+       .setTitle(title)
        .setMessage(root + "\n\n" + text + "\n\nHãy thoát game và chờ thao tác hoàn tất.")
        .setNegativeButton("Để sau", null)
        .setPositiveButton("Tiếp tục", (d, w) -> LauncherService.dispatch(this, action, args))

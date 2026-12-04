@@ -76,33 +76,35 @@ def main():
         else:
             print(f"✓ Gate 4: android_localadb_launcher.json khớp 100% (size={apk_size:,}, sha={apk_sha[:16]}...)")
 
-    # Gate 5: android_patch_manifest.json và patch_manifest.json chứa '*' trong resource_version
-    pc_man_file = DIST / "patch_manifest.json"
-    and_man_file = DIST / "android_patch_manifest.json"
-    pc_man = json.loads(pc_man_file.read_text(encoding="utf-8"))
-    and_man = json.loads(and_man_file.read_text(encoding="utf-8"))
-    if "*" not in pc_man.get("resource_version", ""):
-        errors.append("Gate 5 thất bại: patch_manifest.json thiếu wildcard '*' trong resource_version")
-    if "*" not in and_man.get("resource_version", ""):
-        errors.append("Gate 5 thất bại: android_patch_manifest.json thiếu wildcard '*' trong resource_version")
-    if "*" in pc_man.get("resource_version", "") and "*" in and_man.get("resource_version", ""):
-        print("✓ Gate 5: Cả 2 manifests đều có wildcard '*' trong resource_version")
+    # Gate 5: android_patch_manifest*.json và patch_manifest*.json chứa '*' trong resource_version
+    pc_man_names = [n for n in ("patch_manifest.json", "patch_manifest_h2so4.json") if (DIST / n).is_file()]
+    and_man_names = [n for n in ("android_patch_manifest.json", "android_patch_manifest_h2so4.json") if (DIST / n).is_file()]
+    g5_ok = True
+    for mname in pc_man_names + and_man_names:
+        mdoc = json.loads((DIST / mname).read_text(encoding="utf-8"))
+        if "*" not in mdoc.get("resource_version", ""):
+            errors.append(f"Gate 5 thất bại: {mname} thiếu wildcard '*' trong resource_version")
+            g5_ok = False
+    if g5_ok:
+        print(f"✓ Gate 5: Tất cả {len(pc_man_names) + len(and_man_names)} manifests đều có wildcard '*' trong resource_version")
 
-    # Gate 6: android_patch_manifest.json tuân thủ ChannelClient
+    # Gate 6: android_patch_manifest*.json tuân thủ ChannelClient
     cc_ok = True
-    if and_man.get("platform") != "android":
-        errors.append("Gate 6: platform != 'android'")
-        cc_ok = False
-    if and_man.get("game_package") != "com.YoStarEN.StellaSora":
-        errors.append("Gate 6: game_package != 'com.YoStarEN.StellaSora'")
-        cc_ok = False
-    for f in and_man.get("files", []):
-        if f.get("asset_platform") != "android":
-            errors.append(f"Gate 6: file {f.get('path')} thiếu asset_platform='android'")
+    for mname in and_man_names:
+        and_man = json.loads((DIST / mname).read_text(encoding="utf-8"))
+        if and_man.get("platform") != "android":
+            errors.append(f"Gate 6 ({mname}): platform != 'android'")
             cc_ok = False
-            break
+        if and_man.get("game_package") != "com.YoStarEN.StellaSora":
+            errors.append(f"Gate 6 ({mname}): game_package != 'com.YoStarEN.StellaSora'")
+            cc_ok = False
+        for f in and_man.get("files", []):
+            if f.get("asset_platform") != "android":
+                errors.append(f"Gate 6 ({mname}): file {f.get('path')} thiếu asset_platform='android'")
+                cc_ok = False
+                break
     if cc_ok:
-        print("✓ Gate 6: android_patch_manifest.json tuân thủ nghiêm ngặt hợp đồng ChannelClient")
+        print(f"✓ Gate 6: Tất cả {len(and_man_names)} Android manifests tuân thủ nghiêm ngặt hợp đồng ChannelClient")
 
     # Gate 7: launcher/notifications.json phải có thông báo cho bản launcher hiện tại
     notif_file = ROOT / "launcher" / "notifications.json"

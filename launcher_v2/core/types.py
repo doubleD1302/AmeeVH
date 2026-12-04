@@ -67,6 +67,7 @@ class GameInfo:
     backup_count: int = 0
     detection_source: str = "none"
     official_restore: Optional[dict[str, Any]] = None  # record of the last official-data restore (no receipt)
+    vietnamese_variant: Optional[str] = None
 
 
 @dataclass

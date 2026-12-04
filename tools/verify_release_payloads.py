@@ -20,7 +20,15 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def verify_release_payloads(dist, manifest_names=('patch_manifest.json', 'android_patch_manifest.json')):
+def verify_release_payloads(
+    dist,
+    manifest_names=(
+        'patch_manifest.json',
+        'android_patch_manifest.json',
+        'patch_manifest_h2so4.json',
+        'android_patch_manifest_h2so4.json',
+    ),
+):
     dist = Path(dist).resolve()
     checked = []
 
@@ -88,7 +96,8 @@ def verify_release_payloads(dist, manifest_names=('patch_manifest.json', 'androi
                         verify_bytes(manifest_name + ':' + alias, extra.get('size_bytes', extra.get('size')),
                                      extra['sha256'], actual_size, actual_digest)
                 checked.append({'manifest': manifest_name, 'path': path, 'size': actual_size,
-                                'sha256': actual_digest})
+                                'sha256': actual_digest,
+                                'source': None if '/AssetBundles/' in path else Path(source).name})
         finally:
             if archive is not None:
                 archive.close()
@@ -102,7 +111,9 @@ def verify_release_payloads(dist, manifest_names=('patch_manifest.json', 'androi
         entries[match[2]] = match[1].lower()
     required = set(manifest_names)
     for row in checked:
-        if row['path'].endswith('/data.arcx'):
+        if row.get('source'):
+            required.add(row['source'])
+        elif row['path'].endswith('/data.arcx'):
             required.add('data_patched_vi.arcx')
         elif row['path'].endswith('/lua.arcx'):
             required.add('lua_patched_vi.arcx')

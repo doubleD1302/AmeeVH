@@ -86,7 +86,7 @@ final class Store {
  }
 
  static JSONObject defaults() {
-  return obj("repo", REPO, "branch", "main", "host", "127.0.0.1", "connection_port", 0, "theme", "system", "auto_disable_wireless_adb", true);
+  return obj("repo", REPO, "branch", "main", "host", "127.0.0.1", "connection_port", 0, "theme", "system", "auto_disable_wireless_adb", true, "translation_variant", "default");
  }
 
  static JSONObject config(Context c) throws Exception {
@@ -95,6 +95,8 @@ final class Store {
   JSONObject cfg = read(f);
   if (!cfg.has("theme")) cfg.put("theme", "system");
   if (!cfg.has("auto_disable_wireless_adb")) cfg.put("auto_disable_wireless_adb", true);
+  if (!cfg.has("translation_variant")) cfg.put("translation_variant", "default");
+  else cfg.put("translation_variant", normalizeVariant(cfg.optString("translation_variant", "default")));
   return cfg;
  }
 
@@ -131,6 +133,32 @@ final class Store {
   write(internal(c, "config.json"), cfg);
  }
 
+ static String normalizeVariant(String raw) {
+  return "h2so4".equalsIgnoreCase(raw == null ? "" : raw.trim()) ? "h2so4" : "default";
+ }
+
+ static String variantLabel(String raw) {
+  return "h2so4".equals(normalizeVariant(raw)) ? "Bản H2SO4" : "Bản chuẩn (AmeeVH)";
+ }
+
+ static String variantShortLabel(String raw) {
+  return "h2so4".equals(normalizeVariant(raw)) ? "H2SO4" : "AmeeVH";
+ }
+
+ static String translationVariant(Context c) {
+  try { return normalizeVariant(config(c).optString("translation_variant", "default")); }
+  catch (Exception ignored) { return "default"; }
+ }
+
+ static void saveTranslationVariant(Context c, String raw) throws Exception {
+  String norm = normalizeVariant(raw);
+  JSONObject cfg;
+  try { cfg = config(c); }
+  catch (Exception ignored) { cfg = defaults(); }
+  cfg.put("translation_variant", norm);
+  write(internal(c, "config.json"), cfg);
+ }
+
  static void validateConfig(JSONObject j) throws Exception {
   String repo = j.optString("repo"), branch = j.optString("branch");
   if (!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+") || repo.contains("..")) {
@@ -142,6 +170,13 @@ final class Store {
   String theme = j.optString("theme", "system");
   if (!"system".equals(theme) && !"light".equals(theme) && !"dark".equals(theme)) {
    throw new IOException("Giao diện không hợp lệ.");
+  }
+  if (j.has("translation_variant")) {
+   Object rawVar = j.opt("translation_variant");
+   String variant = rawVar instanceof String ? (String) rawVar : "";
+   if (!"default".equals(variant) && !"h2so4".equals(variant)) {
+    throw new StellaException("E-CONFIG-CHANNEL", "Biến thể bản dịch không hợp lệ.", null);
+   }
   }
  }
 

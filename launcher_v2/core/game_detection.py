@@ -19,6 +19,7 @@ try:
 except ImportError:
     winreg = None  # type: ignore[assignment]
 
+from .config import normalize_translation_variant
 from .types import GameInfo
 
 STELLA_SORA_STEAM_APP_ID = "4813850"
@@ -355,6 +356,7 @@ class GameDetector:
         installed_receipt = None
         has_vietnamese = False
         vi_version = None
+        vi_variant = None
         receipt_stale = False
         if receipt_file.is_file():
             try:
@@ -383,6 +385,11 @@ class GameDetector:
                                 receipt_stale = True
                                 break
                     has_vietnamese = not receipt_stale
+                    vi_variant = (
+                        normalize_translation_variant(installed_receipt.get("translation_variant"))
+                        if has_vietnamese
+                        else None
+                    )
             except (ValueError, OSError):
                 pass
         versions = read_game_versions(path)
@@ -408,6 +415,7 @@ class GameDetector:
             is_running=is_running,
             has_vietnamese=has_vietnamese,
             vietnamese_version=vi_version,
+            vietnamese_variant=vi_variant,
             installed_receipt=installed_receipt,
             receipt_stale=receipt_stale,
             backup_count=backup_count,

@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .config import normalize_translation_variant
 from .game_detection import canonicalize_path, is_game_process_running, read_game_versions
 from .safety import InstallerError, atomic_json, manifest_sha256, normalize_manifest, safe_path, sha256_file
 from .types import OperationEvent, OperationPhase
@@ -369,6 +370,7 @@ class PatchInstaller:
             target_version = version_parts(m["version"])
             if target_version is None:
                 raise InstallerError("Phiên bản bản Việt hoá không thể so sánh an toàn.", "VERSION_INVALID")
+            target_variant = normalize_translation_variant(m.get("translation_variant"))
 
             croot = canonicalize_path(root)
             rp = root / RECEIPT
@@ -392,8 +394,9 @@ class PatchInstaller:
                     previous = None
                 else:
                     previous = parsed_prev
+                    prev_variant = normalize_translation_variant(previous.get("translation_variant"))
                     old_version = version_parts(previous.get("version"))
-                    if target_version < old_version:
+                    if target_variant == prev_variant and target_version < old_version:
                         still_installed = all(
                             isinstance(fmeta, dict) and same(safe_path(root, frel, True), {**fmeta, "exists": True})
                             for frel, fmeta in previous["files"].items()
@@ -486,6 +489,7 @@ class PatchInstaller:
                 receipt = {
                     "schema": 2,
                     "version": m["version"],
+                    "translation_variant": target_variant,
                     "client_game_version": m["client_game_version"],
                     "resource_version": m["resource_version"],
                     "game_root": croot,

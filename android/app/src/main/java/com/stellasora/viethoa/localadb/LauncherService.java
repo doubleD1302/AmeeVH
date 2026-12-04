@@ -38,6 +38,42 @@ public final class LauncherService extends Service {
   }
  }
 
+ static void onTranslationVariantChanged(Context c, String rawVariant) {
+  Context app = c.getApplicationContext();
+  String variant = Store.normalizeVariant(rawVariant);
+  LauncherService s = live;
+  if (s != null) {
+   synchronized (s) {
+    try {
+     s.state.getJSONObject("config").put("translationVariant", variant);
+     JSONObject gh = s.state.optJSONObject("github");
+     boolean manifestMismatch = s.manifest != null
+       && !variant.equals(Store.normalizeVariant(s.manifest.optString("translation_variant", "default")));
+     boolean ghMismatch = gh != null
+       && !variant.equals(Store.normalizeVariant(gh.optString("translationVariant", "default")));
+     if (manifestMismatch || ghMismatch) {
+      s.manifest = null;
+      s.manifestSyncedAt = 0L;
+      if (gh != null) {
+       gh.put("translationVariant", variant);
+       gh.put("manifestStatus", "unavailable");
+       gh.remove("errorCode");
+       gh.remove("errorReportId");
+       gh.put("message", "Đang đồng bộ " + Store.variantLabel(variant) + "…");
+      }
+     }
+     s.refreshPayload();
+    } catch (Exception ignored) {}
+   }
+   s.publish(true);
+   if (!s.busy.get()) {
+    dispatch(app, "sync", new JSONObject());
+   }
+  } else {
+   dispatch(app, "sync", new JSONObject());
+  }
+ }
+
  static JSONObject guardSnapshot(Context c, boolean pendingRestore) {
   JSONObject g = ShortcutGuardHelper.statusJson(c);
   try { g.put("pendingRestore", pendingRestore); } catch (JSONException ignored) {}
@@ -107,19 +143,20 @@ public final class LauncherService extends Service {
   try {
    cfg = Store.config(c);
   } catch (Exception e) {
-   cfg = Store.obj("repo", "", "branch", "", "host", "127.0.0.1", "connection_port", 0, "theme", "system");
+   cfg = Store.obj("repo", "", "branch", "", "host", "127.0.0.1", "connection_port", 0, "theme", "system", "translation_variant", "default");
    warning = "Cấu hình chưa đọc được. Hãy sửa và lưu trong Cài đặt.";
   }
   String themePref = Store.normalizeTheme(cfg.optString("theme", "system"));
   String resolvedTheme = resolveTheme(c, themePref);
+  String translationVariant = Store.normalizeVariant(cfg.optString("translation_variant", "default"));
   JSONObject support;
   try {
    support = Store.asset(c, "support/payment_methods.json");
   } catch (Exception e) {
    support = Store.obj("methods", new JSONArray());
   }
-  String appVer = "2.1.10";
-  long appCode = 33;
+  String appVer = "2.2.0";
+  long appCode = 34;
   try {
    PackageInfo pi = c.getPackageManager().getPackageInfo(Store.APP, 0);
    appVer = pi.versionName;
@@ -150,10 +187,10 @@ public final class LauncherService extends Service {
       "notificationPairing", Store.obj("active", false, "stage", "", "message", "Có thể ghép đôi từ thông báo hoặc nhập cổng thủ công.")
     ),
     "game", Store.obj("installed", false, "package", Store.GAME, "versionsKnown", false),
-    "github", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "announcementStatus", "unavailable", "manifestStatus", "unavailable", "message", "Chưa đồng bộ GitHub."),
+    "github", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "translationVariant", translationVariant, "announcementStatus", "unavailable", "manifestStatus", "unavailable", "message", "Chưa đồng bộ GitHub."),
     "notifications", new JSONArray(),
-    "payload", Store.obj("available", false, "compatible", false, "updateAvailable", false, "reason", "Chưa có thông tin gói Android tương thích."),
-    "config", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host", "127.0.0.1"), "connectionPort", cfg.optInt("connection_port", 0), "theme", themePref, "autoDisableWirelessAdb", autoDisableAdb),
+    "payload", Store.obj("available", false, "compatible", false, "updateAvailable", false, "variantSwitch", false, "selectedVariant", translationVariant, "manifestVariant", translationVariant, "installedVariant", "", "reason", "Chưa có thông tin gói Android tương thích."),
+    "config", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host", "127.0.0.1"), "connectionPort", cfg.optInt("connection_port", 0), "theme", themePref, "autoDisableWirelessAdb", autoDisableAdb, "translationVariant", translationVariant),
     "update", Store.obj("available", false, "downloaded", false, "message", "Chưa kiểm tra bản APK Local ADB mới."),
     "recovery", Store.obj("pending", GamePatcher.hasPending(c), "message", ""),
     "receipt", Store.obj("present", false),
@@ -177,8 +214,14 @@ public final class LauncherService extends Service {
     j.put("lastError", ErrorReport.lastSummary(c));
     String themePref = Store.theme(c);
     boolean autoDisableAdb = Store.autoDisableWirelessAdb(c);
+    String translationVariant = Store.translationVariant(c);
     j.getJSONObject("config").put("theme", themePref);
     j.getJSONObject("config").put("autoDisableWirelessAdb", autoDisableAdb);
+    j.getJSONObject("config").put("translationVariant", translationVariant);
+    if (s.manifest == null && j.has("payload")) {
+     j.getJSONObject("payload").put("selectedVariant", translationVariant);
+     j.getJSONObject("payload").put("manifestVariant", translationVariant);
+    }
     JSONObject appObj = j.getJSONObject("app");
     appObj.put("theme", themePref);
     appObj.put("resolvedTheme", resolveTheme(c, themePref));
@@ -331,6 +374,9 @@ public final class LauncherService extends Service {
     switch (action) {
      case "sync": {
       JSONObject result = new ChannelClient(this).sync();
+      if (!Store.translationVariant(this).equals(Store.normalizeVariant(result.optString("translationVariant", "default")))) {
+       result = new ChannelClient(this).sync();
+      }
       manifest = result.optJSONObject("manifest");
       manifestSyncedAt = manifest != null ? SystemClock.elapsedRealtime() : 0L;
       if (manifest != null) {
@@ -510,19 +556,26 @@ public final class LauncherService extends Service {
       setMessage("Đã đọc thông tin game thực tế từ thiết bị.");
       break;
      case "install": {
-      JSONObject prefetched = (manifest != null && manifestSyncedAt > 0 && SystemClock.elapsedRealtime() - manifestSyncedAt < 60000L) ? manifest : null;
+      String desiredVariant = Store.translationVariant(this);
+      JSONObject prefetched = (manifest != null
+        && desiredVariant.equals(Store.normalizeVariant(manifest.optString("translation_variant", "default")))
+        && manifestSyncedAt > 0
+        && SystemClock.elapsedRealtime() - manifestSyncedAt < 60000L) ? manifest : null;
       JSONObject receipt = patcher.install(new ChannelClient(this), prefetched);
       detectGame();
       int installedCount = receipt.getJSONArray("files").length();
       String installedVer = receipt.optString("version", "");
+      String installedVar = Store.normalizeVariant(receipt.optString("translation_variant", desiredVariant));
       JSONObject adbClose = Store.autoDisableWirelessAdb(this) ? disableWirelessAdbCleanly("install") : null;
       String suffix = adbClose != null ? (" " + adbClose.optString("summary", "")) : "";
-      String okMsg = "Đã hoàn tất " + installedCount + " tệp Android và ghi biên bản." + suffix;
+      String okMsg = "Đã hoàn tất " + installedCount + " tệp Android (" + Store.variantShortLabel(installedVar) + ") và ghi biên bản." + suffix;
       DiagnosticLog.log(this, "install", okMsg);
       setMessage(okMsg);
       JSONObject postInstall = Store.obj(
         "filesCount", installedCount,
         "version", installedVer,
+        "variant", installedVar,
+        "variantLabel", Store.variantLabel(installedVar),
         "autoDisabled", adbClose != null,
         "wirelessStateAfter", adbClose != null ? adbClose.optInt("wirelessStateAfter", -1) : ShortcutGuardHelper.readWirelessDebuggingState(this),
         "adbSummary", adbClose != null ? adbClose.optString("summary", "") : "",
@@ -537,7 +590,8 @@ public final class LauncherService extends Service {
      }
      case "verify": {
       JSONObject verified = patcher.verify();
-      String okMsg = "Đã đối chiếu " + verified.getInt("files") + " tệp của bản dịch " + verified.getString("version") + ".";
+      String vShort = Store.variantShortLabel(verified.optString("variant", "default"));
+      String okMsg = "Đã đối chiếu " + verified.getInt("files") + " tệp của bản dịch " + verified.getString("version") + " (" + vShort + ").";
       DiagnosticLog.log(this, "verify", okMsg);
       setMessage(okMsg);
       break;
@@ -868,12 +922,17 @@ public final class LauncherService extends Service {
   JSONObject receipt = state.optJSONObject("receipt");
   boolean receiptPresent = receipt != null && receipt.optBoolean("present");
   boolean receiptStale = receiptPresent && receipt.optBoolean("stale");
+  String selectedVariant = Store.translationVariant(this);
+  String manifestVariant = available ? Store.normalizeVariant(manifest.optString("translation_variant", selectedVariant)) : selectedVariant;
+  String installedVariant = receiptPresent ? Store.normalizeVariant(receipt.optString("variant", "default")) : "";
+  boolean variantSwitch = computeVariantSwitch(available, receiptPresent, receiptStale, manifestVariant, installedVariant);
   String manifestVer = available ? manifest.optString("version", "") : "";
   String receiptVer = receiptPresent ? receipt.optString("version", "") : "";
   String manifestSha = available ? manifest.optString("manifest_sha256", "") : "";
   String receiptSha = receiptPresent ? receipt.optString("manifestSha256", "") : "";
   boolean updateAvailable = available && receiptPresent && (
     receiptStale
+    || variantSwitch
     || UpdateNotice.compareVersions(manifestVer, receiptVer) > 0
     || (!manifestSha.isEmpty() && !manifestSha.equalsIgnoreCase(receiptSha))
   );
@@ -890,6 +949,10 @@ public final class LauncherService extends Service {
     "available", available,
     "compatible", compatible,
     "updateAvailable", updateAvailable,
+    "variantSwitch", variantSwitch,
+    "selectedVariant", selectedVariant,
+    "manifestVariant", manifestVariant,
+    "installedVariant", installedVariant,
     "reason", reason,
     "reasonCode", reasonCode,
     "mismatchKind", mismatchKind,
@@ -899,6 +962,11 @@ public final class LauncherService extends Service {
     "manifestSha256", manifestSha,
     "fileCount", available ? manifest.getJSONArray("files").length() : 0
   ));
+ }
+
+ static boolean computeVariantSwitch(boolean available, boolean receiptPresent, boolean receiptStale, String manifestVariant, String installedVariant) {
+  return available && receiptPresent && !receiptStale
+    && !Store.normalizeVariant(manifestVariant).equals(Store.normalizeVariant(installedVariant));
  }
 
  private void saveSettings(JSONObject input) throws Exception {
@@ -914,6 +982,7 @@ public final class LauncherService extends Service {
    cfg = Store.defaults();
   }
   String old = cfg.optString("repo") + "|" + cfg.optString("branch");
+  String oldVariant = Store.normalizeVariant(cfg.optString("translation_variant", "default"));
   cfg.put("repo", input.getString("repo").trim());
   cfg.put("branch", input.getString("branch").trim());
   cfg.put("host", AdbClient.ownHost(input.optString("host", "127.0.0.1")));
@@ -921,6 +990,12 @@ public final class LauncherService extends Service {
   if (p != 0) AdbClient.port(p);
   cfg.put("connection_port", p);
   if (input.has("theme")) cfg.put("theme", Store.normalizeTheme(input.optString("theme", "system")));
+  if (input.has("translationVariant")) {
+   cfg.put("translation_variant", Store.normalizeVariant(input.optString("translationVariant", "default")));
+  } else if (input.has("translation_variant")) {
+   cfg.put("translation_variant", Store.normalizeVariant(input.optString("translation_variant", "default")));
+  }
+  String newVariant = Store.normalizeVariant(cfg.optString("translation_variant", "default"));
   Store.validateConfig(cfg);
   synchronized (UpdateNotice.class) {
    Store.write(Store.internal(this, "config.json"), cfg);
@@ -931,12 +1006,17 @@ public final class LauncherService extends Service {
    manifest = null;
    manifestSyncedAt = 0L;
    set("notifications", new JSONArray());
-   set("github", Store.obj("repo", cfg.getString("repo"), "branch", cfg.getString("branch"), "announcementStatus", "unavailable", "manifestStatus", "unavailable", "message", "Kênh đã đổi. Hãy đồng bộ GitHub."));
+   set("github", Store.obj("repo", cfg.getString("repo"), "branch", cfg.getString("branch"), "translationVariant", newVariant, "announcementStatus", "unavailable", "manifestStatus", "unavailable", "message", "Kênh đã đổi. Hãy đồng bộ GitHub."));
+  } else if (!oldVariant.equals(newVariant)) {
+   manifest = null;
+   manifestSyncedAt = 0L;
+   set("github", Store.obj("repo", cfg.getString("repo"), "branch", cfg.getString("branch"), "translationVariant", newVariant, "announcementStatus", state.getJSONObject("github").optString("announcementStatus", "unavailable"), "manifestStatus", "unavailable", "message", "Đã đổi sang " + Store.variantLabel(newVariant) + ". Hãy đồng bộ gói."));
+   refreshPayload();
   }
  }
 
  private static JSONObject configState(JSONObject cfg) {
-  return Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host"), "connectionPort", cfg.optInt("connection_port", 0), "theme", Store.normalizeTheme(cfg.optString("theme", "system")), "autoDisableWirelessAdb", cfg.optBoolean("auto_disable_wireless_adb", true));
+  return Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host"), "connectionPort", cfg.optInt("connection_port", 0), "theme", Store.normalizeTheme(cfg.optString("theme", "system")), "autoDisableWirelessAdb", cfg.optBoolean("auto_disable_wireless_adb", true), "translationVariant", Store.normalizeVariant(cfg.optString("translation_variant", "default")));
  }
 
  private void startQuickPair() {

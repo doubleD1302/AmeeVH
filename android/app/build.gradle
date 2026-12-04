@@ -5,14 +5,19 @@ layout.buildDirectory = file("${stellaBuildOut}/${project.name}")
 android {
     namespace 'com.stellasora.viethoa.localadb'
     compileSdk 36
-    defaultConfig { applicationId 'com.stellasora.viethoa.localadb'; minSdk 30; targetSdk 35; versionCode 33; versionName '2.1.10' }
+    defaultConfig { applicationId 'com.stellasora.viethoa.localadb'; minSdk 30; targetSdk 35; versionCode 34; versionName '2.2.0' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs { candidate { storeFile file('../signing/candidate-debug.keystore'); storePassword 'android'; keyAlias 'stella-candidate'; keyPassword 'android'; v1SigningEnabled true; v2SigningEnabled true } }
     buildTypes { debug { signingConfig signingConfigs.candidate; debuggable false }; release { minifyEnabled false; signingConfig signingConfigs.candidate } }
     lint { checkReleaseBuilds false }
+    testOptions { unitTests.returnDefaultValues = true }
     packaging { jniLibs { useLegacyPackaging = true }; resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/versions/9/module-info.class'] } }
 }
-dependencies { implementation fileTree(dir:'libs', include:['*.jar','*.aar']) }
+dependencies {
+    implementation fileTree(dir:'libs', include:['*.jar','*.aar'])
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
+}
 
 // User requested build only. Prevent implicit vital-lint analysis on this non-debuggable candidate.
 tasks.configureEach { if (name.toLowerCase().contains("lint")) { enabled = false } }

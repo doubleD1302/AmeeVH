@@ -16,20 +16,25 @@ import javax.net.ssl.SSLHandshakeException;
 /** HTTPS-only metadata, explicit Android contracts, and size/hash-bound resumable downloads. */
 final class ChannelClient {
  interface Progress { void update(String text, int percent); }
- static final String USER_AGENT = "StellaSora-Android-LocalADB/2.1.7";
+ static final String USER_AGENT = "StellaSora-Android-LocalADB/2.2.0";
  private static final long RELEASE_CACHE_TTL_MS = 15L * 60L * 1000L;
  private static final int DOWNLOAD_MAX_ATTEMPTS = 4;
  private final Context context;
  private final JSONObject config;
- final String repo, branch;
+ final String repo, branch, variant;
  private JSONObject release;
 
  ChannelClient(Context c) throws Exception {
+  this(c, Store.config(c));
+ }
+
+ ChannelClient(Context c, JSONObject cfg) throws Exception {
   context = c;
-  config = Store.config(c);
+  config = cfg;
   Store.validateConfig(config);
   repo = config.getString("repo");
   branch = config.getString("branch");
+  variant = Store.normalizeVariant(config.optString("translation_variant", "default"));
  }
 
  private static HttpURLConnection open(String address) throws Exception {
@@ -152,7 +157,7 @@ final class ChannelClient {
   }
  }
 
- private JSONObject findAsset(JSONObject r, String... names) throws Exception {
+ static JSONObject findAsset(JSONObject r, String... names) throws Exception {
   JSONArray a = r.getJSONArray("assets");
   for (int i = 0; i < a.length(); i++) {
    JSONObject item = a.getJSONObject(i);
@@ -163,6 +168,13 @@ final class ChannelClient {
   return null;
  }
 
+ static JSONObject findManifestAsset(JSONObject r, String variant) throws Exception {
+  if ("h2so4".equals(Store.normalizeVariant(variant))) {
+   return findAsset(r, "android_patch_manifest_h2so4.json");
+  }
+  return findAsset(r, "android_patch_manifest.json", "stella_android_manifest.json");
+ }
+
  private JSONObject assetJson(JSONObject a) throws Exception {
   String digest = a.optString("digest");
   if (!digest.matches("sha256:[0-9a-fA-F]{64}")) throw new IOException("Metadata Android chưa có SHA256 được công bố.");
@@ -170,13 +182,23 @@ final class ChannelClient {
  }
 
  boolean hasAndroidManifest(JSONObject r) throws Exception {
-  return findAsset(r, "android_patch_manifest.json", "stella_android_manifest.json") != null;
+  return findManifestAsset(r, variant) != null;
  }
 
  JSONObject androidManifest(JSONObject r) throws Exception {
-  JSONObject a = findAsset(r, "android_patch_manifest.json", "stella_android_manifest.json");
-  if (a == null) throw new IOException("Chưa có gói bản dịch Android tương thích trên GitHub. Gói Windows và APK overlay cũ không được dùng cho ứng dụng này.");
-  return alignAssetUrls(r, validateManifest(assetJson(a)));
+  JSONObject a = findManifestAsset(r, variant);
+  if (a == null) {
+   if ("h2so4".equals(variant)) {
+    throw new StellaException("E-NO-PACKAGE", "Bản phát hành hiện tại chưa có gói Bản H2SO4 cho Android (android_patch_manifest_h2so4.json).", null);
+   }
+   throw new IOException("Chưa có gói bản dịch Android tương thích trên GitHub. Gói Windows và APK overlay cũ không được dùng cho ứng dụng này.");
+  }
+  JSONObject raw = assetJson(a);
+  JSONObject validated = validateManifest(raw);
+  if (!raw.has("translation_variant")) {
+   validated.put("translation_variant", variant);
+  }
+  return alignAssetUrls(r, validated);
  }
 
  /** The manifest may name a URL from an older release for a file whose size and SHA256 match an asset published in THIS release. Prefer the asset of this release. */
@@ -288,6 +310,7 @@ final class ChannelClient {
     "client_game_version", game,
     "resource_version", resource,
     "version", version,
+    "translation_variant", Store.normalizeVariant(raw.optString("translation_variant", "default")),
     "files", normalized,
     "total_size", total,
     "manifest_sha256", manifestDigest
@@ -297,7 +320,7 @@ final class ChannelClient {
  }
 
  JSONObject sync() throws Exception {
-  JSONObject out = Store.obj("repo", repo, "branch", branch, "announcementStatus", "error", "manifestStatus", "unavailable");
+  JSONObject out = Store.obj("repo", repo, "branch", branch, "translationVariant", variant, "announcementStatus", "error", "manifestStatus", "unavailable");
   String key = Store.digest(repo + "/" + branch);
   File cached = Store.internal(context, "cache/ann_" + key + ".json");
   try {
@@ -341,18 +364,23 @@ final class ChannelClient {
    } catch (Exception ignored) {}
    try {
     if (!hasAndroidManifest(r)) {
+     String noPkgRaw = "h2so4".equals(variant)
+       ? "Bản phát hành hiện tại chưa có gói Bản H2SO4 cho Android (android_patch_manifest_h2so4.json)."
+       : "Bản phát hành hiện tại không có gói Android.";
      out.put("manifestStatus", "none");
      out.put("errorCode", "E-NO-PACKAGE");
      out.put("errorStage", "manifest");
-     out.put("errorRaw", "Bản phát hành hiện tại không có gói Android.");
-     out.put("message", "Bản phát hành hiện tại không có gói Android. [E-NO-PACKAGE]");
+     out.put("errorRaw", noPkgRaw);
+     out.put("message", noPkgRaw + " [E-NO-PACKAGE]");
     } else {
      JSONObject manifest = androidManifest(r);
+     String mVar = Store.normalizeVariant(manifest.optString("translation_variant", variant));
      out.put("manifest", manifest);
      out.put("manifestStatus", "available");
      out.put("translationVersion", manifest.getString("version"));
+     out.put("manifestVariant", mVar);
      out.put("manifestSha256", manifest.optString("manifest_sha256"));
-     out.put("message", "Đã đọc gói Android được kê khai.");
+     out.put("message", "Đã đọc gói Android (" + Store.variantShortLabel(mVar) + ") được kê khai.");
     }
    } catch (Exception e) {
     String code = ErrorReport.classify(e);

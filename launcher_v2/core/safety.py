@@ -223,6 +223,10 @@ def normalize_manifest(raw):
             raise InstallerError("Mỗi tệp phải có SHA256 và kích thước hợp lệ: " + rel, "MANIFEST_INVALID")
         src = relative_name(meta.get("source", rel))
         result[rel] = {"source": src, "sha256": digest.lower(), "size": size}
+    if "translation_variant" in m:
+        m["translation_variant"] = (
+            "h2so4" if str(m.get("translation_variant") or "").strip().lower() == "h2so4" else "default"
+        )
     return {**m, "version": version, "client_game_version": game, "resource_version": str(res), "files": result}
 
 

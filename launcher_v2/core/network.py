@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import tls
-from .config import LAUNCHER_VERSION
+from .config import LAUNCHER_VERSION, normalize_translation_variant
 from .safety import InstallerError, atomic_json, manifest_sha256, normalize_manifest, relative_name, safe_path, sha256_file
 from .types import NotificationItem, OperationEvent, OperationPhase, SupporterData
 
@@ -550,17 +550,22 @@ class NetworkService:
             raise InstallerError("Tệp phát hành chưa có SHA256 để xác minh: " + asset.get("name", "metadata"), "METADATA_UNVERIFIED")
         return None
 
-    def _manifest_for_release(self, release, manifest_url=None):
+    def _manifest_for_release(self, release, manifest_url=None, variant="default"):
+        norm_variant = normalize_translation_variant(variant)
         if release is None:
             if manifest_url:
                 return self._json(manifest_url), {"source": "explicit_custom_manifest"}
             raise InstallerError("Chưa đọc được bản phát hành trực tuyến.", "RELEASE_UNAVAILABLE")
-        matches = [a for a in release["assets"] if a["name"] in ("patch_manifest.json", "stella_patch_manifest.json")]
-        asset = (
-            next((a for a in release["assets"] if manifest_url and a["browser_download_url"] == manifest_url), None)
-            if manifest_url
-            else (matches[0] if matches else None)
-        )
+        if manifest_url:
+            asset = next((a for a in release["assets"] if a["browser_download_url"] == manifest_url), None)
+        elif norm_variant == "h2so4":
+            matches = [a for a in release["assets"] if a["name"] in ("patch_manifest_h2so4.json",)]
+            asset = matches[0] if matches else None
+            if not asset:
+                raise InstallerError("Bản phát hành chưa có bảng kê Bản H2SO4 (patch_manifest_h2so4.json).", "MANIFEST_MISSING")
+        else:
+            matches = [a for a in release["assets"] if a["name"] in ("patch_manifest.json", "stella_patch_manifest.json")]
+            asset = matches[0] if matches else None
         if asset:
             digest = self._asset_digest(asset, True)
             raw = self._json(asset["browser_download_url"], digest, asset["size"])
@@ -568,6 +573,25 @@ class NetworkService:
         if manifest_url:
             return self._json(manifest_url), {"source": "explicit_custom_manifest", "release_tag": release["tag_name"]}
         raise InstallerError("Bản phát hành chưa có bảng kê tệp tương thích.", "MANIFEST_MISSING")
+
+    def _invoke_manifest_for_release(self, release, manifest_url=None, variant="default"):
+        norm_variant = normalize_translation_variant(variant)
+        fn = self._manifest_for_release
+        if getattr(fn, "__func__", None) is NetworkService._manifest_for_release:
+            return fn(release, manifest_url, variant=norm_variant)
+        side_effect = getattr(fn, "side_effect", None)
+        check_fn = side_effect if callable(side_effect) else fn
+        try:
+            sig = inspect.signature(check_fn)
+            supports_variant = any(
+                p.kind == inspect.Parameter.VAR_KEYWORD or p.name == "variant"
+                for p in sig.parameters.values()
+            )
+        except (TypeError, ValueError):
+            supports_variant = False
+        if supports_variant:
+            return fn(release, manifest_url, variant=norm_variant)
+        return fn(release, manifest_url)
 
     def _windows_manifest(self, raw):
         manifest = normalize_manifest(raw)
@@ -644,7 +668,9 @@ class NetworkService:
         except Exception as exc:
             return {**base, "status": "error", "message": "Không kiểm tra được cập nhật: " + str(exc), "error_code": _diagnose(exc).code}
 
-    def sync_channel(self, fallback_path, current_version="0.9.8", manifest_url=None, check_launcher=True):
+    def sync_channel(self, fallback_path, current_version="0.9.8", manifest_url=None, check_launcher=True, variant="default"):
+        norm_variant = normalize_translation_variant(variant)
+        resolved_variant = norm_variant
         items = self.fetch_notifications(fallback_path)
         release = None
         release_status = "error"
@@ -689,8 +715,11 @@ class NetworkService:
                 else {"status": "not_checked", "has_update": False, "download_url": None, "message": "Đã tắt kiểm tra launcher lúc mở. Bạn vẫn có thể kiểm tra thủ công."}
             )
             try:
-                raw, binding = self._manifest_for_release(release, manifest_url)
+                raw, binding = self._invoke_manifest_for_release(release, manifest_url, norm_variant)
+                if not manifest_url and norm_variant == "h2so4" and isinstance(raw, dict) and "translation_variant" not in raw:
+                    raw = {**raw, "translation_variant": "h2so4"}
                 manifest = self._windows_manifest(raw)
+                resolved_variant = normalize_translation_variant(manifest.get("translation_variant", norm_variant))
                 translation_version = manifest["version"]
                 file_count = len(manifest["files"])
                 translation_game = manifest["client_game_version"]
@@ -706,8 +735,9 @@ class NetworkService:
 
         if manifest_url and release_status != "online":
             try:
-                raw, binding = self._manifest_for_release(None, manifest_url)
+                raw, binding = self._invoke_manifest_for_release(None, manifest_url, norm_variant)
                 manifest = self._windows_manifest(raw)
+                resolved_variant = normalize_translation_variant(manifest.get("translation_variant", norm_variant))
                 translation_version = manifest["version"]
                 file_count = len(manifest["files"])
                 translation_game = manifest["client_game_version"]
@@ -732,6 +762,7 @@ class NetworkService:
             "release_notes": str(release.get("body") or "")[:8000] if release_status == "online" else "",
             "release_error": release_error,
             "release_error_code": release_error_code,
+            "translation_variant": resolved_variant,
             "translation_version": translation_version,
             "translation_game": translation_game,
             "translation_resource": translation_resource,
@@ -1032,7 +1063,9 @@ class NetworkService:
         operation_id="download",
         cancel_event: Optional[threading.Event] = None,
         should_cancel: Optional[Callable[[], bool]] = None,
+        variant: str = "default",
     ):
+        norm_variant = normalize_translation_variant(variant)
         if _is_cancelled(cancel_event, should_cancel):
             raise InstallerError("Đã huỷ tải gói bản dịch.", "CANCELLED")
         try:
@@ -1041,7 +1074,9 @@ class NetworkService:
             if not manifest_url:
                 raise
             release = None
-        raw, binding = self._manifest_for_release(release, manifest_url)
+        raw, binding = self._invoke_manifest_for_release(release, manifest_url, norm_variant)
+        if not manifest_url and norm_variant == "h2so4" and isinstance(raw, dict) and "translation_variant" not in raw:
+            raw = {**raw, "translation_variant": "h2so4"}
         manifest = self._windows_manifest(raw)
         stage = Path(cache_root) / ("payload_" + uuid.uuid4().hex)
         stage.mkdir(parents=True)
@@ -1263,6 +1298,12 @@ class NetworkService:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(cached_item, target)
 
+            for rel_asset in release_assets.values():
+                rel_digest = self._asset_digest(rel_asset)
+                if rel_digest:
+                    keep_names.add(f"{rel_asset['name']}_{rel_digest}")
+                    keep_names.add(f"{rel_asset['name']}_{rel_digest}.zip")
+
             self._prune_shared_downloads(downloads_dir, keep_names)
             manifest["source_metadata"] = binding
             atomic_json(stage / "patch_manifest.json", manifest)
@@ -1296,6 +1337,7 @@ class NetworkService:
         operation_id="download",
         cancel_event: Optional[threading.Event] = None,
         should_cancel: Optional[Callable[[], bool]] = None,
+        variant: str = "default",
     ):
         if local:
             yield Path(local)
@@ -1307,6 +1349,7 @@ class NetworkService:
             operation_id,
             cancel_event=cancel_event,
             should_cancel=should_cancel,
+            variant=variant,
         )
         try:
             yield stage

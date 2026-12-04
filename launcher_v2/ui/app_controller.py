@@ -36,9 +36,11 @@ from ..core.config import (
     DEFAULT_GITHUB_BRANCH,
     DEFAULT_GITHUB_REPO,
     LAUNCHER_VERSION,
+    TRANSLATION_VARIANT_LABELS,
     ConfigManager,
     PathManager,
     derived_github_endpoints,
+    normalize_translation_variant,
 )
 from ..core.diagnostics import DiagnosticsCollector, is_process_admin, probe_dir_writability
 from ..core.error_catalog import INTERNAL_MAP, classify_text, diagnose, lookup
@@ -130,6 +132,25 @@ _ACTION_TITLES = {
 _NON_MUTATING_OPS = frozenset({"scan", "discover", "select_root", "launch"})
 _ORPHANED_QTHREADS: set[Any] = set()
 _ORPHAN_QTHREAD_LOCK = threading.Lock()
+
+
+def _supports_kwarg(fn: Any, kw_name: str) -> bool:
+    if getattr(fn, "__func__", None) in (
+        NetworkService.sync_channel,
+        NetworkService.payload_for_install,
+        NetworkService.prepare_payload,
+    ):
+        return True
+    side_effect = getattr(fn, "side_effect", None)
+    check_fn = side_effect if callable(side_effect) else fn
+    try:
+        sig = inspect.signature(check_fn)
+    except (TypeError, ValueError):
+        return False
+    return any(
+        p.kind == inspect.Parameter.VAR_KEYWORD or p.name == kw_name
+        for p in sig.parameters.values()
+    )
 
 
 class AsyncOperationWorker(QThread):
@@ -462,6 +483,7 @@ class AppController(QObject):
         self._channel: dict[str, Any] = {}
         self._channel_error: str = ""
         self._github_identity: Optional[str] = None
+        self._github_endpoint_identity: Optional[str] = None
         self.network_service = NetworkService()
 
         # Thread-safe Qt signal connections
@@ -533,6 +555,7 @@ class AppController(QObject):
         ov.open_error_requested.connect(self._explain_blocker_code)
         ov.official_restore_requested.connect(self._on_overview_official_restore)
         ov.support_requested.connect(self.open_support)
+        ov.variant_changed.connect(self._on_variant_changed)
         ov.path_copied.connect(
             lambda _p, r=self_ref: (
                 r().show_toast("Đã sao chép đường dẫn thư mục game.", "info")
@@ -589,6 +612,10 @@ class AppController(QObject):
         tl.clean_temp_requested.connect(self.clean_temp_cache)
         tl.copy_diagnostics_requested.connect(self.copy_diagnostics_report)
         tl.toast_requested.connect(self.show_toast)
+
+        init_variant = normalize_translation_variant(self.cm.get("translation_variant", "default"))
+        ov.set_selected_variant(init_variant)
+        st.set_translation_variant(init_variant)
 
         self.toast_requested.connect(shell.show_toast)
         shell.set_background_frame(self.current_bg_frame)
@@ -809,6 +836,32 @@ class AppController(QObject):
 
     # ---------------- Network Channel & GitHub Sync ----------------
 
+    def _clear_stale_variant_manifest_state(self, norm_variant: str) -> None:
+        cur_var = self._github_sync_state.get("translation_variant")
+        if cur_var is None and "manifest_status" not in self._github_sync_state:
+            return
+        if normalize_translation_variant(cur_var) != norm_variant:
+            var_lbl = TRANSLATION_VARIANT_LABELS[norm_variant]
+            next_sync = dict(self._github_sync_state)
+            next_sync.pop("release_status", None)
+            next_sync.update(
+                {
+                    "manifest_status": "unavailable",
+                    "manifest_error": "",
+                    "manifest_error_code": "",
+                    "translation_variant": norm_variant,
+                    "translation_version": None,
+                    "translation_game": None,
+                    "translation_resource": None,
+                    "manifest_sha256": None,
+                    "legacy_manifest_sha256": None,
+                    "fresh": False,
+                    "message": f"Đang chuyển sang {var_lbl} — đang đọc bảng kê từ GitHub...",
+                }
+            )
+            self._github_sync_state = next_sync
+            self.github_sync_changed.emit(self._github_sync_state)
+
     def _configure_network(self) -> bool:
         try:
             channel = self.cm.channel()
@@ -821,14 +874,19 @@ class AppController(QObject):
                 "release_url": None,
                 "notifications_url": None,
                 "manifest_url": None,
+                "variant": normalize_translation_variant(self.cm.get("translation_variant", "default")),
                 "configuration_error": self._channel_error,
             }
 
+        endpoint_channel = {k: v for k, v in channel.items() if k != "variant"}
+        endpoint_identity = json.dumps(endpoint_channel, sort_keys=True, ensure_ascii=False)
         identity = json.dumps(channel, sort_keys=True, ensure_ascii=False)
+        previous_endpoint = self._github_endpoint_identity
         previous = self._github_identity
+        self._github_endpoint_identity = endpoint_identity
         self._github_identity = identity
         self._channel = channel
-        if previous is not None and previous != identity:
+        if previous_endpoint is not None and previous_endpoint != endpoint_identity:
             self.notifications = []
             if self.shell is not None:
                 self.shell.overview_screen.set_notifications([])
@@ -836,13 +894,18 @@ class AppController(QObject):
             self._github_sync_state = {
                 "message": "Đã đổi kênh. Chưa đọc thông tin của nguồn mới.",
                 "fresh": False,
+                "translation_variant": normalize_translation_variant(channel.get("variant")),
             }
             self.github_sync_changed.emit(self._github_sync_state)
+        elif previous is not None and previous != identity:
+            self._clear_stale_variant_manifest_state(
+                normalize_translation_variant(channel.get("variant"))
+            )
 
         cache_dir = (
             self.pm.app_data_dir
             / "network_cache"
-            / hashlib.sha256(identity.encode("utf8")).hexdigest()[:16]
+            / hashlib.sha256(endpoint_identity.encode("utf8")).hexdigest()[:16]
         )
         self.network_service = NetworkService(
             channel["release_url"],
@@ -890,6 +953,9 @@ class AppController(QObject):
         )
         identity = str(self._github_identity or "")
         manifest_url = self._channel["manifest_url"]
+        variant = normalize_translation_variant(
+            self._channel.get("variant", self.cm.get("translation_variant", "default"))
+        )
         check_launcher = not automatic or bool(self.cm.get("check_updates_on_start", True))
         default_notif = derived_github_endpoints(DEFAULT_GITHUB_REPO, DEFAULT_GITHUB_BRANCH)[
             "remote_notifications_url"
@@ -905,6 +971,7 @@ class AppController(QObject):
         self._github_sync_state = {
             "message": "Đang đọc thông báo và bản phát hành từ GitHub...",
             "fresh": False,
+            "translation_variant": variant,
         }
         self.github_sync_changed.emit(self._github_sync_state)
 
@@ -912,7 +979,14 @@ class AppController(QObject):
 
         def _worker() -> None:
             try:
-                result = network.sync_channel(fallback, LAUNCHER_VERSION, manifest_url, check_launcher)
+                if _supports_kwarg(network.sync_channel, "variant"):
+                    result = network.sync_channel(
+                        fallback, LAUNCHER_VERSION, manifest_url, check_launcher, variant=variant
+                    )
+                else:
+                    result = network.sync_channel(fallback, LAUNCHER_VERSION, manifest_url, check_launcher)
+                if isinstance(result, dict):
+                    result.setdefault("translation_variant", variant)
                 result["source_identity"] = identity
                 if result.get("release_status") != "online":
                     try:
@@ -945,6 +1019,9 @@ class AppController(QObject):
                 self._github_sync_state = {
                     "message": "Không đồng bộ được GitHub: " + str(result.get("message", "Lỗi kết nối.")),
                     "fresh": False,
+                    "translation_variant": normalize_translation_variant(
+                        self._channel.get("variant", self.cm.get("translation_variant", "default"))
+                    ),
                     "error_code": d.code if d else (classify_text(result.get("message", "")) or "E-NET"),
                     "error_detail": result.get("message", ""),
                 }
@@ -1690,6 +1767,12 @@ class AppController(QObject):
                 local_state = {
                     "release_status": "online",
                     "manifest_status": "online",
+                    "translation_variant": normalize_translation_variant(
+                        manifest.get(
+                            "translation_variant",
+                            self.cm.get("translation_variant", "default"),
+                        )
+                    ),
                     "translation_version": manifest["version"],
                     "translation_game": manifest["client_game_version"],
                     "translation_resource": manifest["resource_version"],
@@ -1770,13 +1853,21 @@ class AppController(QObject):
 
         if self.shell is None:
             return
+        target_variant = normalize_translation_variant(
+            self._channel.get("variant", self.cm.get("translation_variant", "default"))
+        )
+        confirm_lbl = (
+            ("Chuyển sang Bản H2SO4" if target_variant == "h2so4" else "Chuyển sang Bản AmeeVH")
+            if state.get("is_variant_switch")
+            else "Cài bản dịch"
+        )
         pref_shortcut = bool(self.cm.get("create_desktop_shortcut", True))
         cd = ConfirmationDialog(
             "CÀI / CẬP NHẬT VIỆT HÓA",
             f"Thư mục: {root}\n\n{state['message']}\n\n"
             "Tải hoặc đọc gói đã chọn, sao lưu và cài đúng các tệp trong manifest. "
             "Gói chỉ gồm texture sẽ chỉ cài texture.",
-            confirm_label="Cài bản dịch",
+            confirm_label=confirm_lbl,
             show_shortcut_option=True,
             shortcut_default=pref_shortcut,
             asset_renderer=self.shell._renderer,
@@ -1793,14 +1884,19 @@ class AppController(QObject):
         manifest_url = self._channel["manifest_url"]
 
         def work(cb, op, cancel_ev):
+            pfi_kwargs: dict[str, Any] = {
+                "cancel_event": cancel_ev,
+                "should_cancel": cancel_ev.is_set,
+            }
+            if _supports_kwarg(network.payload_for_install, "variant"):
+                pfi_kwargs["variant"] = target_variant
             with network.payload_for_install(
                 self.pm.payload_root,
                 local,
                 manifest_url,
                 cb,
                 op,
-                cancel_event=cancel_ev,
-                should_cancel=cancel_ev.is_set,
+                **pfi_kwargs,
             ) as payload:
                 if is_update:
                     manifest = json.loads((payload / "patch_manifest.json").read_text(encoding="utf8"))
@@ -1808,6 +1904,9 @@ class AppController(QObject):
                         {
                             "release_status": "online",
                             "manifest_status": "online",
+                            "translation_variant": normalize_translation_variant(
+                                manifest.get("translation_variant", target_variant)
+                            ),
                             "translation_version": manifest.get("version"),
                             "translation_game": manifest.get("client_game_version"),
                             "translation_resource": manifest.get("resource_version"),
@@ -1818,11 +1917,14 @@ class AppController(QObject):
                     if not rechecked.get("available"):
                         raise RuntimeError("Không còn bản Việt hoá mới hơn: " + str(rechecked.get("message")))
                 r = self._engine().install(root, payload, operation_id=op, event_cb=cb)
+                inst_var = normalize_translation_variant(r.get("translation_variant", target_variant))
+                var_label = TRANSLATION_VARIANT_LABELS[inst_var]
                 return {
                     "game": self._detected(),
                     "version": r.get("version"),
+                    "translation_variant": inst_var,
                     "files_count": r.get("files_count"),
-                    "message": f"Đã nạp thành công {r['files_count']} tệp bản dịch ({r['version']}).",
+                    "message": f"Đã nạp thành công {r['files_count']} tệp {var_label} ({r['version']}).",
                 }
 
         self._start_operation(
@@ -2375,7 +2477,7 @@ class AppController(QObject):
         version = sync.get("release_version")
         if version_parts(version) is None:
             return
-        key = hashlib.sha256(str(self._github_identity or "").encode("utf8")).hexdigest()
+        key = hashlib.sha256(str(self._github_endpoint_identity or self._github_identity or "").encode("utf8")).hexdigest()
         baselines = self.cm.get("release_notice_baselines", {})
         pending = self.cm.get("release_notice_pending", {})
         baselines = dict(baselines) if isinstance(baselines, dict) else {}
@@ -2409,10 +2511,13 @@ class AppController(QObject):
         if sync.get("release_status") != "online":
             return
         version = sync.get("release_version")
-        channel_key = hashlib.sha256(str(self._github_identity or "").encode("utf8")).hexdigest()
+        channel_key = hashlib.sha256(
+            str(self._github_endpoint_identity or self._github_identity or "").encode("utf8")
+        ).hexdigest()
         pending = self.cm.get("release_notice_pending", {})
         pending = dict(pending) if isinstance(pending, dict) else {}
-        has_t_update = bool(translation_state(sync, self.current_game_info).get("available"))
+        t_state = translation_state(sync, self.current_game_info)
+        has_t_update = bool(t_state.get("available") and not t_state.get("is_variant_switch"))
         if version_parts(version) is None or not (
             pending.get(channel_key) == version
             or sync.get("update", {}).get("has_update")
@@ -2561,11 +2666,38 @@ class AppController(QObject):
         if not ok:
             logger.warning("Autostart update skipped/failed: %s", msg)
 
+    def _on_variant_changed(self, variant: str) -> None:
+        if not self._alive or self._closing or not _qt_is_valid(self):
+            return
+        if self.is_mutating_busy():
+            if self.shell is not None and _qt_is_valid(self.shell):
+                self.shell.overview_screen.set_selected_variant(
+                    normalize_translation_variant(self.cm.get("translation_variant", "default"))
+                )
+            return
+        norm = self.cm.set_translation_variant(variant)
+        if self.shell is not None and _qt_is_valid(self.shell):
+            self.shell.overview_screen.set_selected_variant(norm)
+            self.shell.settings_screen.set_translation_variant(norm)
+        self._configure_network()
+        self._clear_stale_variant_manifest_state(norm)
+        self._refresh_translation_state()
+        if not self.is_mutating_busy():
+            self.sync_github(automatic=True)
+
     def on_settings_saved(self, vals: dict[str, Any]) -> None:
+        norm_var = normalize_translation_variant(
+            vals.get("translation_variant", self.cm.get("translation_variant", "default"))
+        )
         if self.shell is not None:
             self.shell.set_reduced_motion(bool(vals.get("reduced_motion", False)))
+            self.shell.overview_screen.set_selected_variant(norm_var)
+            self.shell.settings_screen.set_translation_variant(norm_var)
         if "guard_start_with_windows" in vals:
             self._sync_windows_autostart_from_config()
+        self._configure_network()
+        self._clear_stale_variant_manifest_state(norm_var)
+        self._refresh_translation_state()
         self._trigger_bg_sync()
         self.sync_github(automatic=True)
         if vals.get("game_path") and str(vals["game_path"]) != str(self.current_game_info.game_path or ""):
@@ -2580,13 +2712,25 @@ class AppController(QObject):
             )
 
     def on_settings_reset(self) -> None:
+        norm_var = normalize_translation_variant(self.cm.get("translation_variant", "default"))
         if self.shell is not None:
             self.shell.set_reduced_motion(bool(self.cm.get("reduced_motion", False)))
+            self.shell.overview_screen.set_selected_variant(norm_var)
+            self.shell.settings_screen.set_translation_variant(norm_var)
         self._sync_windows_autostart_from_config()
+        self._configure_network()
+        self._clear_stale_variant_manifest_state(norm_var)
+        self._refresh_translation_state()
         self.sync_github(automatic=True)
 
     def on_corrupt_preserved(self) -> None:
+        norm_var = normalize_translation_variant(self.cm.get("translation_variant", "default"))
+        if self.shell is not None:
+            self.shell.overview_screen.set_selected_variant(norm_var)
+            self.shell.settings_screen.set_translation_variant(norm_var)
         self._configure_network()
+        self._clear_stale_variant_manifest_state(norm_var)
+        self._refresh_translation_state()
         self.sync_github(automatic=True)
 
     def _on_reduced_motion_changed(self, enabled: bool) -> None:
@@ -2916,6 +3060,7 @@ class AppController(QObject):
                 f"tự kiểm tra bản gốc={self.cm.get('check_official_on_start', True)}, "
                 f"tự khôi phục trước khi game cập nhật={self.cm.get('auto_restore_before_game_update', False)}"
             ),
+            "bản dịch đã chọn": normalize_translation_variant(self.cm.get("translation_variant", "default")),
             "gói cục bộ": "có" if self.cm.get("payload_path", "") else "không",
             "bảng kê tuỳ chỉnh": "có" if self.cm.get("custom_manifest_url", "") else "không",
             "graphics_mode": self.cm.get("graphics_mode", "auto"),
@@ -3214,6 +3359,9 @@ class AppController(QObject):
         self._configure_network()
         if self.shell is not None:
             self.shell.settings_screen.refresh_from_config()
+            self.shell.overview_screen.set_selected_variant(
+                normalize_translation_variant(self.cm.get("translation_variant", "default"))
+            )
             self.shell.set_reduced_motion(bool(self.cm.get("reduced_motion", False)))
         self.sync_github(automatic=True)
         self.show_toast("Đã khôi phục cấu hình mặc định.", "success")

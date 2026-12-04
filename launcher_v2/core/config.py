@@ -12,13 +12,23 @@ from typing import Any
 
 from .safety import atomic_json
 
-LAUNCHER_VERSION = "2.1.10"
+LAUNCHER_VERSION = "2.2.0"
 SUPPORT_DONATION_ENABLED: bool = False
 DEFAULT_GITHUB_REPO = "doubleD1302/AmeeVH"
 DEFAULT_GITHUB_BRANCH = "main"
 APP_DATA_DIR_NAME = "StellaSora_VietHoa_Launcher"
 LEGACY_APP_DATA_DIR_NAME = "StellaSora_Launcher_Candidate_r02"
 VALID_GRAPHICS_MODES = ("auto", "software", "noblur")
+VALID_TRANSLATION_VARIANTS = ("default", "h2so4")
+TRANSLATION_VARIANT_LABELS: dict[str, str] = {
+    "default": "Bản chuẩn (AmeeVH)",
+    "h2so4": "Bản H2SO4",
+}
+
+
+def normalize_translation_variant(value: object) -> str:
+    return "h2so4" if str(value or "").strip().lower() == "h2so4" else "default"
+
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "version": LAUNCHER_VERSION,
@@ -35,6 +45,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "graphics_mode": "auto",
     "auto_sync_official_bg": True,
     "create_desktop_shortcut": True,
+    "translation_variant": "default",
     "github_repo": DEFAULT_GITHUB_REPO,
     "github_branch": DEFAULT_GITHUB_BRANCH,
     "github_api_url": "https://api.github.com/repos/doubleD1302/AmeeVH/releases/latest",
@@ -234,6 +245,11 @@ class ConfigManager:
             if gm is not None:
                 self.warnings.append(f"Chế độ đồ họa không hợp lệ ({gm!r}); đặt lại về 'auto'.")
             cfg["graphics_mode"] = "auto"
+        tv = cfg.get("translation_variant")
+        if not isinstance(tv, str) or tv.strip().lower() not in VALID_TRANSLATION_VARIANTS:
+            if tv is not None:
+                self.warnings.append(f"Bản dịch không hợp lệ ({tv!r}); đặt lại về 'default'.")
+        cfg["translation_variant"] = normalize_translation_variant(tv)
         try:
             migrate_github_channel(cfg)
         except ValueError as exc:
@@ -257,6 +273,14 @@ class ConfigManager:
         migrate_github_channel(updated)
         self._config = updated
 
+    def set_translation_variant(self, variant: str) -> str:
+        norm = normalize_translation_variant(variant)
+        changed = self._config.get("translation_variant") != norm
+        self._config["translation_variant"] = norm
+        if changed:
+            self.save()
+        return norm
+
     def channel(self) -> dict[str, Any]:
         cfg = dict(self._config)
         try:
@@ -274,6 +298,7 @@ class ConfigManager:
             "release_url": cfg.get("github_api_url"),
             "notifications_url": cfg.get("custom_announcements_url") or cfg.get("remote_notifications_url"),
             "manifest_url": cfg.get("custom_manifest_url") or None,
+            "variant": normalize_translation_variant(self._config.get("translation_variant")),
         }
 
     def save(self) -> bool:

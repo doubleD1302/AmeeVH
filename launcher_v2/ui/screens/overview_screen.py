@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...core.config import TRANSLATION_VARIANT_LABELS, normalize_translation_variant
 from ...core.types import GameInfo, NotificationItem, OperationEvent, OperationPhase
 from ..theme.adaptive_scrim import AdaptiveScrimSpec
 from ..theme.tokens import LAYOUT_TOKENS, OV_TOKENS, rgba_css
@@ -377,6 +378,7 @@ class OverviewScreen(QWidget):
     support_requested = Signal()
     path_copied = Signal(str)
     open_folder_requested = Signal(str)
+    variant_changed = Signal(str)
 
     def __init__(
         self,
@@ -392,6 +394,7 @@ class OverviewScreen(QWidget):
         self._has_pending_recovery = False
         self._translation_state: dict = {}
         self._official_notice: Optional[dict] = None
+        self._selected_variant: str = "default"
         self._op_active = False
         self._notice_rows: list[_OverviewNoticeRow] = []
         self._is_compact = False
@@ -585,6 +588,62 @@ class OverviewScreen(QWidget):
         self.path_selector.path_copied.connect(self.path_copied.emit)
         self.path_selector.open_folder_requested.connect(self.open_folder_requested.emit)
         inner_lay.addWidget(self.path_selector)
+
+        # 2.5. 2-Way Translation Variant Bar (Bản chuẩn AmeeVH <-> Bản H2SO4)
+        self.variant_bar = QFrame(dock_inner)
+        self.variant_bar.setObjectName("ovVariantBar")
+        self.variant_bar.setStyleSheet("QFrame#ovVariantBar { background: transparent; border: none; }")
+        var_lay = QHBoxLayout(self.variant_bar)
+        var_lay.setContentsMargins(0, 0, 0, 0)
+        var_lay.setSpacing(8)
+
+        self.variant_label = QLabel(nfc("Bản dịch:"), self.variant_bar)
+        self.variant_label.setFont(ui_font(FS_META, 600))
+        self.variant_label.setStyleSheet(f"color: {OV_TOKENS.TEXT_SECONDARY}; background: transparent;")
+        var_lay.addWidget(self.variant_label, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.variant_track = QFrame(self.variant_bar)
+        self.variant_track.setObjectName("ovVariantTrack")
+        self.variant_track.setStyleSheet(
+            f"QFrame#ovVariantTrack {{ background: {OV_TOKENS.RECESSED_PATH_BG}; "
+            f"border: 1px solid {rgba_css(OV_TOKENS.PATH_BORDER_RGBA)}; "
+            f"border-radius: {OV_TOKENS.CONTROL_RADIUS}px; }}"
+        )
+        track_lay = QHBoxLayout(self.variant_track)
+        track_lay.setContentsMargins(2, 2, 2, 2)
+        track_lay.setSpacing(2)
+
+        self.btn_variant_default = QPushButton(
+            nfc(TRANSLATION_VARIANT_LABELS["default"]), self.variant_track
+        )
+        self.btn_variant_default.setObjectName("ovVariantBtnDefault")
+        self.btn_variant_default.setCheckable(True)
+        self.btn_variant_default.setFlat(True)
+        self.btn_variant_default.setFixedHeight(26)
+        self.btn_variant_default.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_variant_default.setToolTip(nfc("Bản dịch Việt hoá chuẩn của đội ngũ AmeeVH"))
+        self.btn_variant_default.clicked.connect(
+            lambda _chk=False: self._on_variant_button_clicked("default")
+        )
+        track_lay.addWidget(self.btn_variant_default, 120)
+
+        self.btn_variant_h2so4 = QPushButton(
+            nfc(TRANSLATION_VARIANT_LABELS["h2so4"]), self.variant_track
+        )
+        self.btn_variant_h2so4.setObjectName("ovVariantBtnH2so4")
+        self.btn_variant_h2so4.setCheckable(True)
+        self.btn_variant_h2so4.setFlat(True)
+        self.btn_variant_h2so4.setFixedHeight(26)
+        self.btn_variant_h2so4.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_variant_h2so4.setToolTip(nfc("Bản dịch Việt hoá biến thể H2SO4"))
+        self.btn_variant_h2so4.clicked.connect(
+            lambda _chk=False: self._on_variant_button_clicked("h2so4")
+        )
+        track_lay.addWidget(self.btn_variant_h2so4, 100)
+
+        var_lay.addWidget(self.variant_track, 1)
+        inner_lay.addWidget(self.variant_bar)
+        self._sync_variant_buttons()
 
         # 3. Primary CTA Row (ratio 1.45 : 1, height 46 DIP)
         cta_row = QHBoxLayout()
@@ -844,10 +903,17 @@ class OverviewScreen(QWidget):
             if game_info.receipt_stale:
                 self.patch_status_inline.set_status("Cần cài lại", tone="warn")
             elif game_info.has_vietnamese:
-                vv = game_info.vietnamese_version or ""
-                lbl = f"Đã cài {vv}".strip() if vv.startswith("v") else f"Đã cài v{vv}".strip()
-                if not vv:
-                    lbl = "Đã cài Việt hoá"
+                inst_var = normalize_translation_variant(
+                    game_info.vietnamese_variant
+                    or (game_info.installed_receipt or {}).get("translation_variant")
+                )
+                short_var = "H2SO4" if inst_var == "h2so4" else "AmeeVH"
+                vv = (game_info.vietnamese_version or "").strip()
+                if vv:
+                    ver_part = vv if vv.startswith("v") else f"v{vv}"
+                    lbl = f"Đã cài {ver_part} · {short_var}"
+                else:
+                    lbl = f"Đã cài Việt hoá · {short_var}"
                 self.patch_status_inline.set_status(lbl, tone="ok")
             elif game_info.official_restore:
                 self.patch_status_inline.set_status("Bản gốc EN", tone="muted")
@@ -858,6 +924,53 @@ class OverviewScreen(QWidget):
 
         self.path_selector.set_path(str(game_info.game_path) if game_info.game_path else None)
         self._sync_action_states()
+
+    def selected_variant(self) -> str:
+        return self._selected_variant
+
+    def set_selected_variant(self, variant: str) -> None:
+        norm = normalize_translation_variant(variant)
+        self._selected_variant = norm
+        self._sync_variant_buttons()
+        self._sync_action_states()
+
+    def _sync_variant_buttons(self) -> None:
+        buttons = (
+            ("default", self.btn_variant_default),
+            ("h2so4", self.btn_variant_h2so4),
+        )
+        for key, btn in buttons:
+            active = key == self._selected_variant
+            btn.blockSignals(True)
+            btn.setChecked(active)
+            btn.blockSignals(False)
+            btn.setFont(ui_font(FS_CAPTION, 700 if active else 600))
+            obj = btn.objectName()
+            if active:
+                btn.setStyleSheet(
+                    f"QPushButton#{obj} {{ border: 1px solid {OV_TOKENS.CYAN_ACCENT}; "
+                    f"border-radius: 3px; background: rgba(37, 200, 206, 0.24); "
+                    f"color: {OV_TOKENS.TEXT_PRIMARY}; padding: 0 6px; }}"
+                    f"QPushButton#{obj}:disabled {{ border: 1px solid rgba(37, 200, 206, 0.45); "
+                    f"background: rgba(37, 200, 206, 0.14); color: {OV_TOKENS.TEXT_SECONDARY}; }}"
+                )
+            else:
+                btn.setStyleSheet(
+                    f"QPushButton#{obj} {{ border: 1px solid transparent; border-radius: 3px; "
+                    f"background: transparent; color: {OV_TOKENS.TEXT_SECONDARY}; padding: 0 6px; }}"
+                    f"QPushButton#{obj}:hover {{ background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }}"
+                    f"QPushButton#{obj}:disabled {{ color: {OV_TOKENS.TEXT_MUTED}; background: transparent; }}"
+                )
+
+    def _on_variant_button_clicked(self, key: str) -> None:
+        norm = normalize_translation_variant(key)
+        if self._op_active or norm == self._selected_variant:
+            self._sync_variant_buttons()
+            return
+        self._selected_variant = norm
+        self._sync_variant_buttons()
+        self._sync_action_states()
+        self.variant_changed.emit(norm)
 
     def set_translation_state(self, state: dict) -> None:
         self._translation_state = dict(state or {})
@@ -905,16 +1018,33 @@ class OverviewScreen(QWidget):
         ts = self._translation_state
         blocker_code = str(ts.get("blocker_code") or "").strip()
         can_install = ts.get("can_install", True) if ts else True
+        target_var = normalize_translation_variant(ts.get("target_variant") or self._selected_variant)
 
         if not g.installed or not g.has_vietnamese:
-            self.btn_install_patch.setText("Cài Việt hoá")
-        elif ts.get("available") or g.receipt_stale:
-            self.btn_install_patch.setText("Cập nhật Việt hoá")
+            if target_var == "h2so4":
+                self.btn_install_patch.setText("Cài Việt hoá (H2SO4)")
+            else:
+                self.btn_install_patch.setText("Cài Việt hoá")
         else:
-            self.btn_install_patch.setText("Cài lại Việt hoá")
+            installed_var = normalize_translation_variant(
+                g.vietnamese_variant or (g.installed_receipt or {}).get("translation_variant")
+            )
+            is_switch = bool(ts.get("is_variant_switch")) or (
+                not g.receipt_stale and target_var != installed_var
+            )
+            if is_switch:
+                self.btn_install_patch.setText(
+                    "Chuyển sang Bản H2SO4" if target_var == "h2so4" else "Chuyển sang Bản AmeeVH"
+                )
+            elif ts.get("available") or g.receipt_stale:
+                self.btn_install_patch.setText("Cập nhật Việt hoá")
+            else:
+                self.btn_install_patch.setText("Cài lại Việt hoá")
 
         busy = self._op_active
         self.path_selector.set_controls_enabled(not busy)
+        self.btn_variant_default.setEnabled(not busy)
+        self.btn_variant_h2so4.setEnabled(not busy)
         self.btn_install_patch.setEnabled((not busy) and bool(can_install))
         self.btn_launch_game.setEnabled((not busy) and bool(g.installed))
         self.btn_verify_files.setEnabled((not busy) and bool(g.installed))
