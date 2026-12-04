@@ -1,0 +1,590 @@
+{
+  "schema": 1,
+  "project": "Stella Sora Viet Hoa Web Portal",
+  "generated_at": "2026-12-04T12:05:11.721476+00:00",
+  "read_only_guarantee": "100% read-only against StellaSora_VietHoa curated assets; zero live game files touched.",
+  "total_assets": 61,
+  "assets": [
+    {
+      "kind": "stella_art_webp",
+      "source": "launcher_v2/resources/branding/background_native_2048x1451.png",
+      "source_sha256": "29c8f65779ca439ee93e0f372ab0debd810c8cea579643faa84c78ba08608e10",
+      "transform": "RGB WebP (q=90)",
+      "output": "public/assets/art/hero-keyart.webp",
+      "size_px": [
+        2048,
+        1451
+      ],
+      "bytes": 216064,
+      "output_sha256": "7e93d31d8a895435d2349058e6b65f2160e9f9fd4763d9e3358ee40faa723866"
+    },
+    {
+      "kind": "stella_art_webp",
+      "source": "dist/StellaSora_Gacha_Assets/02_Gacha_Covers/cover_11110/bg_gacha_11110.png",
+      "source_sha256": "bac150963e39daddc0aa3ddfc9386ef5ae39a3c5006dc1723423ca6506fc18d0",
+      "transform": "RGB WebP (q=88)",
+      "output": "public/assets/art/windows-nova.webp",
+      "size_px": [
+        2048,
+        1451
+      ],
+      "bytes": 286546,
+      "output_sha256": "5f4a535e58b6b36c039db972a35a2968d17b58c6a431b9112056c407ec6cf0d5"
+    },
+    {
+      "kind": "stella_art_webp",
+      "source": "dist/StellaSora_Gacha_Assets/02_Gacha_Covers/cover_5/bg_gacha_02.png",
+      "source_sha256": "0f3c82499b3605f57c5245932ad5438a5877d6d936c2bd88657f1408a0b5b25e",
+      "transform": "RGB WebP (q=88)",
+      "output": "public/assets/art/android-meadows.webp",
+      "size_px": [
+        2048,
+        1451
+      ],
+      "bytes": 87554,
+      "output_sha256": "ca6ea4445be54d191fbb0d5e8b709e2723ff31203c655f9c99aff6d9fb648ac8"
+    },
+    {
+      "kind": "stella_art_webp",
+      "source": "dist/StellaSora_Gacha_Assets/02_Gacha_Covers/cover_10139/bg_gacha_10139.png",
+      "source_sha256": "f7377199779bc878f41b584db1a761d6318e9cc8c79942fb3e2d6002032dddee",
+      "transform": "RGB WebP (q=86)",
+      "output": "public/assets/art/changelog-twilight.webp",
+      "size_px": [
+        2048,
+        1451
+      ],
+      "bytes": 148066,
+      "output_sha256": "a0e38581170ac68a64b430cf199f67daf16ba9b7ba67dfe23c7793f09f41930a"
+    },
+    {
+      "kind": "stella_art_webp",
+      "source": "dist/StellaSora_Gacha_Assets/02_Gacha_Covers/cover_1/bg_gacha_01.png",
+      "source_sha256": "7182c17386e818c3b0a92e8e400ec2a706d55b0845acbbaf54b64b6bb8a15ae9",
+      "transform": "RGB WebP (q=86)",
+      "output": "public/assets/art/footer-avenue.webp",
+      "size_px": [
+        2048,
+        1451
+      ],
+      "bytes": 118926,
+      "output_sha256": "ac52f8e5751d12b98aab46fafee8af6dff1544574df57685770b96e1561819c8"
+    },
+    {
+      "kind": "stella_brand_alpha",
+      "source": "launcher_v2/resources/branding/logo_ultrahd_2152x856.png",
+      "source_sha256": "22821025c1bdbf4ff6bb31dafe2378b2427fa0fecd22f9d044043059f53c4646",
+      "transform": "RGBA Lanczos -> WebP (q=92)",
+      "output": "public/assets/brand/logo-stella-sora.webp",
+      "size_px": [
+        1076,
+        428
+      ],
+      "bytes": 113946,
+      "output_sha256": "d697ad500eae55cbf77bde1a2fe6d8c8de6679eb68fab0039f3f7054712f31b2"
+    },
+    {
+      "kind": "stella_brand_alpha",
+      "source": "web/assets/Viet_Hoa_wordmark.png",
+      "source_sha256": "56e37f5353d7c454e28fda7eb221a738e653e3c3c425c65f442e2a09f2b3b354",
+      "transform": "RGBA Lanczos -> WebP (q=92)",
+      "output": "public/assets/brand/viet-hoa-wordmark.webp",
+      "size_px": [
+        747,
+        297
+      ],
+      "bytes": 61136,
+      "output_sha256": "436b1b85774721588826939a6b37431c21ecde94e7d7c54f77872abeed868c3f"
+    },
+    {
+      "kind": "stella_brand_alpha",
+      "source": "launcher_v2/resources/branding/app_icon.png",
+      "source_sha256": "03a7ba6b5a58061ad651b85fec5c2d4a48ca0d4311718e3385dc47e988626d40",
+      "transform": "RGBA Lanczos -> PNG (optimize=True)",
+      "output": "public/assets/brand/app-icon.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "bytes": 68847,
+      "output_sha256": "3529d9ffd3bc5f819a2aeb2d4b8b36e8abefe7c11ff9a2aa94dd59ecc71c76cd"
+    },
+    {
+      "kind": "android_keyart_webp",
+      "source": "android/app/src/main/assets/ui/art/background.webp",
+      "source_sha256": "3c346f0a627c6ff831b76ed2b98c93398b4b8adc87d4ab41643a945b7ace8352",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/art/hero-portrait.webp",
+      "bytes": 262518,
+      "output_sha256": "3c346f0a627c6ff831b76ed2b98c93398b4b8adc87d4ab41643a945b7ace8352"
+    },
+    {
+      "kind": "launcher_shortcut_badge",
+      "source": "launcher_v2/resources/branding/shortcut_vh_icon.png",
+      "source_sha256": "6a731a3eb76d723a1e61cfb8fd420f79e68494e70f5dc5ad56c125ac013856eb",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/shortcut-vh.png",
+      "bytes": 108798,
+      "output_sha256": "6a731a3eb76d723a1e61cfb8fd420f79e68494e70f5dc5ad56c125ac013856eb"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_sf_popup_head_1.png",
+      "source_sha256": "9125ffd6b9703a40151232e072eb1679950f9ad3ef677761c9c79842105c5c4c",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/companion-tyrant.png",
+      "bytes": 69247,
+      "output_sha256": "9125ffd6b9703a40151232e072eb1679950f9ad3ef677761c9c79842105c5c4c"
+    },
+    {
+      "kind": "tyrant_doodle_png",
+      "source": "launcher_v2/resources/game/playerhead_main_ccc.png",
+      "source_sha256": "71bdb23a6f631aed88cdb23d5e633ff124fcaec24b05f062fa7ed6f72bd56d80",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/tyrant-wink.png",
+      "bytes": 34904,
+      "output_sha256": "71bdb23a6f631aed88cdb23d5e633ff124fcaec24b05f062fa7ed6f72bd56d80"
+    },
+    {
+      "kind": "tyrant_doodle_png",
+      "source": "launcher_v2/resources/game/playerhead_main_bbb.png",
+      "source_sha256": "0bded8c3bbe842cd46ef9f3acf9065bd87b3b833f6217d1cadaa579dd6aebb93",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/tyrant-magnifier.png",
+      "bytes": 31895,
+      "output_sha256": "0bded8c3bbe842cd46ef9f3acf9065bd87b3b833f6217d1cadaa579dd6aebb93"
+    },
+    {
+      "kind": "trekker_chibi_webp",
+      "source": "launcher_v2/resources/chibis/chibi_103.webp",
+      "source_sha256": "838a9cbb473d0745185988bd16fc9c5e75ff67255b2f8c6b639d5dd16be99d46",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/chibi-103.webp",
+      "bytes": 45236,
+      "output_sha256": "838a9cbb473d0745185988bd16fc9c5e75ff67255b2f8c6b639d5dd16be99d46"
+    },
+    {
+      "kind": "trekker_chibi_webp",
+      "source": "launcher_v2/resources/chibis/chibi_114.webp",
+      "source_sha256": "d724aa8e4fcb48c658920fe6d7d763727f28d4a82c6466ba1dc2fc01d9549b18",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/chibi-114.webp",
+      "bytes": 51932,
+      "output_sha256": "d724aa8e4fcb48c658920fe6d7d763727f28d4a82c6466ba1dc2fc01d9549b18"
+    },
+    {
+      "kind": "trekker_chibi_webp",
+      "source": "launcher_v2/resources/chibis/chibi_119.webp",
+      "source_sha256": "4071258ed1fe4d5c55e2f3ef5e04ecd80f91836a6d6e793cbc75eaaefd6a02fb",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/brand/chibi-119.webp",
+      "bytes": 49024,
+      "output_sha256": "4071258ed1fe4d5c55e2f3ef5e04ecd80f91836a6d6e793cbc75eaaefd6a02fb"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_common_star_l_1.png",
+      "source_sha256": "5d0af7119a55483b3685683757781f9f5de2885a2592008a2d4ea391466fcd99",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/star_gold.png",
+      "bytes": 6966,
+      "output_sha256": "5d0af7119a55483b3685683757781f9f5de2885a2592008a2d4ea391466fcd99"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_common_star_l_2.png",
+      "source_sha256": "d4accf9ef37d68f36655345738ee6117367556795c6dd4be283a9f0e307d020c",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/star_cyan.png",
+      "bytes": 8054,
+      "output_sha256": "d4accf9ef37d68f36655345738ee6117367556795c6dd4be283a9f0e307d020c"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_agent_logo_1.png",
+      "source_sha256": "9750080e9862e70742403f2787176666fefe4f2bef22f2849293c7a6a2118bc1",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/emblem_guild.png",
+      "bytes": 4777,
+      "output_sha256": "9750080e9862e70742403f2787176666fefe4f2bef22f2849293c7a6a2118bc1"
+    },
+    {
+      "kind": "localized_unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_common_new_1.png",
+      "source_sha256": "19189141f780b143f31959a6c3c86b0d6741550a438fb638cb501ccade782562",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/badge_new_vi.png",
+      "bytes": 4936,
+      "output_sha256": "19189141f780b143f31959a6c3c86b0d6741550a438fb638cb501ccade782562"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/btn_common_db_l_1.png",
+      "source_sha256": "58acf0df073cfdffa751695c4b0e1ba2df56407871057000ffb2b70ec2099c6a",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/btn_faceted_cyan.png",
+      "bytes": 11608,
+      "output_sha256": "58acf0df073cfdffa751695c4b0e1ba2df56407871057000ffb2b70ec2099c6a"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/btn_common_db_l_2.png",
+      "source_sha256": "a036e1efc4f08fbad9322ed2097e2a7695d5a359af7fff6642835e91d465b3c3",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/btn_faceted_ice.png",
+      "bytes": 9762,
+      "output_sha256": "a036e1efc4f08fbad9322ed2097e2a7695d5a359af7fff6642835e91d465b3c3"
+    },
+    {
+      "kind": "unity_9slice_png",
+      "source": "launcher_v2/resources/game/db_common_title_8.png",
+      "source_sha256": "e14c2d5ff64913cdcd04f43f10678b94d57f952ac73ee548565ab916b2298c53",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/ribbon_navy.png",
+      "bytes": 1247,
+      "output_sha256": "e14c2d5ff64913cdcd04f43f10678b94d57f952ac73ee548565ab916b2298c53"
+    },
+    {
+      "kind": "unity_9slice_png",
+      "source": "launcher_v2/resources/game/db_common_title_1.png",
+      "source_sha256": "f2def6d8aff14813278afcdb266e7545d62226f9f8d52b7b05d01a1871ed3d85",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/ribbon_cyan.png",
+      "bytes": 2595,
+      "output_sha256": "f2def6d8aff14813278afcdb266e7545d62226f9f8d52b7b05d01a1871ed3d85"
+    },
+    {
+      "kind": "unity_9slice_png",
+      "source": "launcher_v2/resources/game/db_menu_title.png",
+      "source_sha256": "24866d3719b3867eb4a38cee74d1ea79500c0c5c15306639c181c29c0e8639fe",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/halftone_cyan.png",
+      "bytes": 9817,
+      "output_sha256": "24866d3719b3867eb4a38cee74d1ea79500c0c5c15306639c181c29c0e8639fe"
+    },
+    {
+      "kind": "unity_9slice_png",
+      "source": "launcher_v2/resources/game/zs_common_pop_01.png",
+      "source_sha256": "820aff2494f9e4f5ba9667922bb70832490be4552021d45f5703f49532468d52",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/halftone_white.png",
+      "bytes": 5497,
+      "output_sha256": "820aff2494f9e4f5ba9667922bb70832490be4552021d45f5703f49532468d52"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/Common_Line_03.png",
+      "source_sha256": "5cae92195804c9aaf84bf83d868cb2bbd36b0a91cdf9efd1de53bec33247e316",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/divider_luminous.png",
+      "bytes": 1086,
+      "output_sha256": "5cae92195804c9aaf84bf83d868cb2bbd36b0a91cdf9efd1de53bec33247e316"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_mail_bear_3.png",
+      "source_sha256": "52209a74a25ba2c7a39961bafe61c2ecd59a4a7d3ef0ec1ad7e9bd83795ea7a4",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/watermark_bear.png",
+      "bytes": 12896,
+      "output_sha256": "52209a74a25ba2c7a39961bafe61c2ecd59a4a7d3ef0ec1ad7e9bd83795ea7a4"
+    },
+    {
+      "kind": "unity_sprite_png",
+      "source": "launcher_v2/resources/game/zs_eventreminder_bird.png",
+      "source_sha256": "ac3b14854e6908571ad669bcfcb92d15f36560e4f9f4eac627daa47908f91c66",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/watermark_bird.png",
+      "bytes": 14777,
+      "output_sha256": "ac3b14854e6908571ad669bcfcb92d15f36560e4f9f4eac627daa47908f91c66"
+    },
+    {
+      "kind": "official_asar_png",
+      "source": "launcher_v2/resources/game/notification-8be8201c.png",
+      "source_sha256": "8be8201cd91b3a6b53d54d77471d60a2a71eaf0d28a718660ef2534a8d52b08a",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/notif_star_bg.png",
+      "bytes": 6514,
+      "output_sha256": "8be8201cd91b3a6b53d54d77471d60a2a71eaf0d28a718660ef2534a8d52b08a"
+    },
+    {
+      "kind": "unity_loading_sprite",
+      "source": "web/assets/loading/Transition_Style_7_Car_01_trimmed.png",
+      "source_sha256": "04b3072f795eb93f82a598c5972f405af4301e37099f18d961d5d593a6b202f3",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/loading/van_car.png",
+      "bytes": 3468,
+      "output_sha256": "04b3072f795eb93f82a598c5972f405af4301e37099f18d961d5d593a6b202f3"
+    },
+    {
+      "kind": "unity_loading_sprite",
+      "source": "web/assets/loading/star_yellow_ref.png",
+      "source_sha256": "b96769b023e2956a67595f7a3a94ffe604aaeeeb89148a35410030a8ddfe53ad",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/loading/van_star.png",
+      "bytes": 1769,
+      "output_sha256": "b96769b023e2956a67595f7a3a94ffe604aaeeeb89148a35410030a8ddfe53ad"
+    },
+    {
+      "kind": "unity_loading_sprite",
+      "source": "web/assets/loading/smoke_ref.png",
+      "source_sha256": "c17d1bf48de38c69eab0c43acd0917742eba712e92ed42dc00c5a9061c46e22b",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/loading/van_smoke.png",
+      "bytes": 2241,
+      "output_sha256": "c17d1bf48de38c69eab0c43acd0917742eba712e92ed42dc00c5a9061c46e22b"
+    },
+    {
+      "kind": "unity_loading_sprite",
+      "source": "web/assets/loading/Transition_Style_7_Point_01_trimmed.png",
+      "source_sha256": "cef91ecb3d327f6a40e5fed910500c9fdc7eb9ec46f1aab5cb4a1122be8a7a3a",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/loading/pin_point_1.png",
+      "bytes": 2317,
+      "output_sha256": "cef91ecb3d327f6a40e5fed910500c9fdc7eb9ec46f1aab5cb4a1122be8a7a3a"
+    },
+    {
+      "kind": "unity_loading_sprite",
+      "source": "web/assets/loading/Transition_Style_7_Point_02_trimmed.png",
+      "source_sha256": "96b7656fab7a835cb1bdf184d4429007eda1ca9f31b646fc962b918d2c0a8d69",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/loading/pin_point_2.png",
+      "bytes": 2455,
+      "output_sha256": "96b7656fab7a835cb1bdf184d4429007eda1ca9f31b646fc962b918d2c0a8d69"
+    },
+    {
+      "kind": "unity_loading_sprite",
+      "source": "web/assets/loading/Transition_Style_7_Sign_trimmed.png",
+      "source_sha256": "f7b546696e73625ce3c9a80e18ba3e259fa31250a472540a06259fcca5ef6748",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/loading/pin_sign.png",
+      "bytes": 1346,
+      "output_sha256": "f7b546696e73625ce3c9a80e18ba3e259fa31250a472540a06259fcca5ef6748"
+    },
+    {
+      "kind": "font_ofl_ttf",
+      "source": "launcher_v2/resources/fonts/BeVietnamPro-Regular.ttf",
+      "source_sha256": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/fonts/BeVietnamPro-Regular.ttf",
+      "bytes": 132948,
+      "output_sha256": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3"
+    },
+    {
+      "kind": "font_ofl_ttf",
+      "source": "launcher_v2/resources/fonts/BeVietnamPro-Medium.ttf",
+      "source_sha256": "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/fonts/BeVietnamPro-Medium.ttf",
+      "bytes": 135980,
+      "output_sha256": "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268"
+    },
+    {
+      "kind": "font_ofl_ttf",
+      "source": "launcher_v2/resources/fonts/BeVietnamPro-SemiBold.ttf",
+      "source_sha256": "bd8e27eb02720b9d91e59e4f10a90878643219f25ce6a8d9a4f06a8a88d3bb71",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/fonts/BeVietnamPro-SemiBold.ttf",
+      "bytes": 136736,
+      "output_sha256": "bd8e27eb02720b9d91e59e4f10a90878643219f25ce6a8d9a4f06a8a88d3bb71"
+    },
+    {
+      "kind": "font_ofl_ttf",
+      "source": "launcher_v2/resources/fonts/BeVietnamPro-Bold.ttf",
+      "source_sha256": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/fonts/BeVietnamPro-Bold.ttf",
+      "bytes": 140300,
+      "output_sha256": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847"
+    },
+    {
+      "kind": "font_ofl_license",
+      "source": "launcher_v2/resources/fonts/OFL.txt",
+      "source_sha256": "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/fonts/OFL.txt",
+      "bytes": 4397,
+      "output_sha256": "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85"
+    },
+    {
+      "kind": "game_video_mp4",
+      "source": "dist/StellaSora_Gacha_Assets/01_Videos/Gacha_002_loop.mp4",
+      "source_sha256": "69ea4f64d0f859876471c2b09728d5e600b351324823ef44a6490198b8fd0b43",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/video/starlight-loop.mp4",
+      "bytes": 253388,
+      "output_sha256": "69ea4f64d0f859876471c2b09728d5e600b351324823ef44a6490198b8fd0b43"
+    },
+    {
+      "kind": "game_bgm_m4a",
+      "source": "web/assets/audio/bgm_launch.m4a",
+      "source_sha256": "867f1e255fc8ea5817a1e700527dc13f131a65494df40991f8b880c0d86c499d",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/audio/bgm_launch.m4a",
+      "bytes": 5486923,
+      "output_sha256": "867f1e255fc8ea5817a1e700527dc13f131a65494df40991f8b880c0d86c499d"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/home.svg",
+      "source_sha256": "5da3f3a54e00b7078f333f01de18459425edfd5cf03e29f0d0fceed731d66024",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/home.svg",
+      "bytes": 1423,
+      "output_sha256": "5da3f3a54e00b7078f333f01de18459425edfd5cf03e29f0d0fceed731d66024"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/download.svg",
+      "source_sha256": "30a0e35d3c5c5d60c1948576d53a3056351854d25101ef6236bf7de3bee988cc",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/download.svg",
+      "bytes": 1329,
+      "output_sha256": "30a0e35d3c5c5d60c1948576d53a3056351854d25101ef6236bf7de3bee988cc"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/book.svg",
+      "source_sha256": "fcd7178ea357f492263be150bd4df3ba2fa90b370486cb9e6aa4d84cf400ad5b",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/book.svg",
+      "bytes": 1497,
+      "output_sha256": "fcd7178ea357f492263be150bd4df3ba2fa90b370486cb9e6aa4d84cf400ad5b"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/bell.svg",
+      "source_sha256": "c82cee5eaa052fe18c269586b5e693774e209b0007e6dfc9bba54de98406b0b3",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/bell.svg",
+      "bytes": 1442,
+      "output_sha256": "c82cee5eaa052fe18c269586b5e693774e209b0007e6dfc9bba54de98406b0b3"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/help.svg",
+      "source_sha256": "9ddb5f547da5c102e8b0690ce6c7953aafa610261d8bb3bd45b1d72d6020c8e9",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/help.svg",
+      "bytes": 1148,
+      "output_sha256": "9ddb5f547da5c102e8b0690ce6c7953aafa610261d8bb3bd45b1d72d6020c8e9"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/check.svg",
+      "source_sha256": "ff37abe7df9b6cfd99211237a0b7a6ebfc242f63cfb850289b578209ad0fc39b",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/check.svg",
+      "bytes": 1055,
+      "output_sha256": "ff37abe7df9b6cfd99211237a0b7a6ebfc242f63cfb850289b578209ad0fc39b"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/copy.svg",
+      "source_sha256": "ebe27c97b01b8f1c33c0e52efa47672fc88ee460b0a2512c8265b4e7791b10d8",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/copy.svg",
+      "bytes": 1134,
+      "output_sha256": "ebe27c97b01b8f1c33c0e52efa47672fc88ee460b0a2512c8265b4e7791b10d8"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/refresh.svg",
+      "source_sha256": "67dde2ffdc57841db7785295e2239bbcdc6f0ae0e551d8b26b57cfbbc2d63721",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/refresh.svg",
+      "bytes": 1187,
+      "output_sha256": "67dde2ffdc57841db7785295e2239bbcdc6f0ae0e551d8b26b57cfbbc2d63721"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/shield.svg",
+      "source_sha256": "f356c2524e7b561ff427deae539ca75a2e08e550e29fc755b17ad17559862883",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/shield.svg",
+      "bytes": 1372,
+      "output_sha256": "f356c2524e7b561ff427deae539ca75a2e08e550e29fc755b17ad17559862883"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/wifi.svg",
+      "source_sha256": "9a5d60e4369588e374ae5fb99f6e73d0c3b2d07a3b411684ff4d9a4e3a47d79d",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/wifi.svg",
+      "bytes": 1173,
+      "output_sha256": "9a5d60e4369588e374ae5fb99f6e73d0c3b2d07a3b411684ff4d9a4e3a47d79d"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/sparkle.svg",
+      "source_sha256": "bef14b1ee8706fb5824a1fbb1ed5a5b8af27da57694998a4fb85f654c515c2ea",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/sparkle.svg",
+      "bytes": 1008,
+      "output_sha256": "bef14b1ee8706fb5824a1fbb1ed5a5b8af27da57694998a4fb85f654c515c2ea"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/external_link.svg",
+      "source_sha256": "1a2c6e8fd278dc3ad6c910f4a4036b4f0b5ad3a99fc4ea9e7f742b9ea111517c",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/external_link.svg",
+      "bytes": 1170,
+      "output_sha256": "1a2c6e8fd278dc3ad6c910f4a4036b4f0b5ad3a99fc4ea9e7f742b9ea111517c"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/info.svg",
+      "source_sha256": "4bcea3e8f2bf9562ef4cec570cf1bba63412e8498c06d34b19e1aaa14dccbcb1",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/info.svg",
+      "bytes": 1131,
+      "output_sha256": "4bcea3e8f2bf9562ef4cec570cf1bba63412e8498c06d34b19e1aaa14dccbcb1"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/folder.svg",
+      "source_sha256": "e9aeb3f164fd92ac02a014ab0bd1130e3d4330497786f911aa5bd5c1ce7688e8",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/folder.svg",
+      "bytes": 1375,
+      "output_sha256": "e9aeb3f164fd92ac02a014ab0bd1130e3d4330497786f911aa5bd5c1ce7688e8"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/restore.svg",
+      "source_sha256": "a4992823f97aae178168dd3f91b11f394179c7a7da84bcc547be89a4c777cb43",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/restore.svg",
+      "bytes": 1317,
+      "output_sha256": "a4992823f97aae178168dd3f91b11f394179c7a7da84bcc547be89a4c777cb43"
+    },
+    {
+      "kind": "ui_vector_svg",
+      "source": "android/app/src/main/assets/ui/icons/globe.svg",
+      "source_sha256": "ec15a64d38b14d4daa4c30eb3a3bfc1b68756f741270ddab3018f084ad4ce830",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/assets/ui/icons/globe.svg",
+      "bytes": 1248,
+      "output_sha256": "ec15a64d38b14d4daa4c30eb3a3bfc1b68756f741270ddab3018f084ad4ce830"
+    },
+    {
+      "kind": "favicon",
+      "source": "web/assets/favicon.ico",
+      "source_sha256": "f450a82cb640f5a60c6400be24174795d8c6fc8798260e5e1b5df029f64f2a26",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/favicon.ico",
+      "bytes": 16505,
+      "output_sha256": "f450a82cb640f5a60c6400be24174795d8c6fc8798260e5e1b5df029f64f2a26"
+    },
+    {
+      "kind": "favicon",
+      "source": "web/assets/favicon.png",
+      "source_sha256": "7179ca5f1a14e33c3f3d0e593fb1cbbc6b1743d55b888d341a6fa36d5e9abc65",
+      "transform": "verbatim copy (read-only)",
+      "output": "public/favicon.png",
+      "bytes": 7899,
+      "output_sha256": "7179ca5f1a14e33c3f3d0e593fb1cbbc6b1743d55b888d341a6fa36d5e9abc65"
+    }
+  ]
+}

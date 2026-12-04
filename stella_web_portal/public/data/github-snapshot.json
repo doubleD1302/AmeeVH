@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "repository": "doubleD1302/AmeeVH",
+  "tagName": "v2.1.10",
+  "releaseName": "2.1.10",
+  "htmlUrl": "https://github.com/doubleD1302/AmeeVH/releases/tag/v2.1.10",
+  "publishedAt": "2026-11-29T19:07:52Z",
+  "lastUpdatedAt": "2026-12-04T12:13:41Z",
+  "syncedAt": "2026-12-04T17:09:37.605Z",
+  "releaseBody": "- Cập nhật bản dịch cộng đồng TrạmVH cho Sự kiện Willow, Sự kiện Karin, Thời Báo Nova #19 và mở đầu Chương 3 (đóng góp của Crim và Antithesis).\n- Đưa tên Tiềm năng về tiếng Anh gốc để sửa lỗi lưu thiết lập sẵn; phần mô tả giữ tiếng Việt.\n- Sửa lỗi tạo lối tắt trên Windows tiếng Anh; Android gỡ quyền Trợ năng và Hiển thị nổi.\n",
+  "displayVersion": "2.1.10",
+  "windows": {
+    "platform": "windows",
+    "variant": "Windows PC · Yostar & Steam",
+    "version": "2.1.10",
+    "versionCode": null,
+    "fileName": "StellaSora-Windows_v2.1.10.exe",
+    "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.1.10/StellaSora-Windows_v2.1.10.exe",
+    "size": 46645771,
+    "sha256": "4b1a7e10ad107cf7f7cf5a1014379e69f21c1c2919b23f10aed53ea46a0c499b",
+    "downloadCount": 39,
+    "updatedAt": "2026-11-29T19:06:48Z",
+    "manifestVerified": true,
+    "supplementalPacks": [
+      {
+        "label": "Bảng dữ liệu & Kỹ năng (data.arcx)",
+        "fileName": "data_patched_vi.arcx",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.1.10/data_patched_vi.arcx",
+        "size": 25148007,
+        "sha256": "2478cbab984211956ac626227210cd2fbe42ca4112fe502026c6c5371e2cd78a",
+        "downloadCount": 44,
+        "updatedAt": "2026-11-30T09:30:36Z"
+      },
+      {
+        "label": "Kịch bản Cốt truyện Light Novel (lua.arcx)",
+        "fileName": "lua_patched_vi.arcx",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.1.10/lua_patched_vi.arcx",
+        "size": 71003822,
+        "sha256": "48eafcf0c565ffd3138042a7d7fa428682ea8e89cc2d5efb050919a46a37593e",
+        "downloadCount": 6,
+        "updatedAt": "2026-12-04T12:13:41Z"
+      },
+      {
+        "label": "Gói ảnh giao diện Việt hóa PC (.zip)",
+        "fileName": "StellaSora_AssetBundles_VI.zip",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.1.10/StellaSora_AssetBundles_VI.zip",
+        "size": 103655770,
+        "sha256": "299fb27a67ef8cfe8ba3a2be7056c9056c4a09bf1c1ea096b8881a181449897b",
+        "downloadCount": 17,
+        "updatedAt": "2026-11-29T19:07:01Z"
+      }
+    ]
+  },
+  "android": {
+    "platform": "android",
+    "variant": "Android 11+ · Wi-Fi Local ADB",
+    "version": "2.1.10",
+    "versionCode": 33,
+    "fileName": "StellaSora-Android_v2.1.10.apk",
+    "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.1.10/StellaSora-Android_v2.1.10.apk",
+    "size": 15243570,
+    "sha256": "0a6ab7a5de5b3ce1bf925c09e43c17062c418fa956de9a00c32b6102c051ea3b",
+    "signingCertSha256": "21a38b89d9a315aee7028d25324fe4fd30ff40c97d4708310ae43ba670d74cd2",
+    "downloadCount": 50,
+    "updatedAt": "2026-11-29T19:06:51Z",
+    "manifestVerified": true,
+    "supplementalPacks": [
+      {
+        "label": "Gói ảnh giao diện Việt hóa Android (.zip)",
+        "fileName": "StellaSora_Android_AssetBundles_VI.zip",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.1.10/StellaSora_Android_AssetBundles_VI.zip",
+        "size": 80508292,
+        "sha256": "ab3b8d39b6f8dffaae4a9fad7c4db29999cd86dbc04486bad6e7187ca7dd8198",
+        "downloadCount": 18,
+        "updatedAt": "2026-11-29T19:07:09Z"
+      }
+    ]
+  },
+  "announcements": [
+    {
+      "id": "NOTIF-054",
+      "date": "2026-12-04",
+      "title": "Cập nhật Việt hóa cộng đồng v2.1.10 (04/12): Sự kiện Karin & Thời Báo Nova #19",
+      "type": "release",
+      "content": "Cập nhật gói thoại Việt hóa (lua.arcx) từ các đóng góp đã duyệt trên Trạm Việt Hóa:\n• Hoàn thiện toàn bộ cốt truyện Sự kiện Karin (STev_11_02 đến STev_11_09, 115 câu sửa) của dịch giả Crim.\n• Hiệu đính trọn bộ 3 phần Thời Báo Nova #19 — Rạng rỡ hơn đá quý (STsp_19_01 đến STsp_19_03) và mở đầu Chương 3 (STm03_00_a) của dịch giả Antithesis, đã qua rà soát chính tả và thuật ngữ.\n• Mở Launcher PC hoặc Android rồi bấm Cập nhật / Cài đặt bản dịch để tải gói thoại mới nhất (giữ nguyên dữ liệu kỹ năng, đĩa nhạc, giao diện và bản Launcher v2.1.10)."
+    },
+    {
+      "id": "NOTIF-053",
+      "date": "2026-11-30",
+      "title": "Bản vá dữ liệu v2.1.10: Sửa lỗi lưu Thiết lập Tiềm năng",
+      "type": "release",
+      "content": "Sửa lỗi \"Tên chứa ký tự không hợp lệ\" khi lưu thiết lập sẵn Tiềm năng, thiết lập hệ thống đề xuất và kế hoạch tự động thám hiểm. Tên Tiềm năng trở về tiếng Anh gốc, phần mô tả vẫn là tiếng Việt. Mở Launcher, bấm Cập nhật / Cài đặt bản dịch rồi vào lại game; khi tự đặt tên, nên gõ không dấu."
+    },
+    {
+      "id": "NOTIF-052",
+      "date": "2026-11-30",
+      "title": "Cập nhật Việt hóa cộng đồng TramVH (30/11): Cốt truyện Sự kiện & Ngoại truyện",
+      "type": "release",
+      "content": "Cập nhật gói thoại Việt hóa (lua.arcx) từ các đóng góp đã duyệt trên Trạm Việt Hóa:\n• Biên tập và trau chuốt 368 câu thoại cốt truyện sự kiện (STev_10_02 đến STev_10_09 và STev_11_01) của dịch giả Crim, đã rà soát lỗi chính tả và giữ nguyên mã định dạng.\n• Chuẩn hóa 2 tiêu đề mở đầu Ngoại truyện (STsp_19_01) của dịch giả Antithesis.\n• Mở Launcher PC hoặc Android rồi bấm Cập nhật / Cài đặt bản dịch để tải gói thoại mới nhất (giữ nguyên dữ liệu kỹ năng, đĩa nhạc, giao diện và bản Launcher v2.1.10)."
+    },
+    {
+      "id": "NOTIF-051",
+      "date": "2026-11-30",
+      "title": "Bản cập nhật v2.1.10: Sửa lỗi tạo lối tắt Chơi Stella VH trên Windows",
+      "type": "release",
+      "content": "PC Launcher v2.1.10 sửa lỗi không tạo được lối tắt \"Chơi Stella VH\" ngoài Desktop trên Windows dùng bảng mã tiếng Anh mặc định (CP1252, lỗi tên tệp Ch?i Stella VH.lnk và mã XML CLIXML). Cơ chế mới tạo lối tắt trực tiếp bằng Windows Unicode COM (IShellLinkW), giữ đúng tên tiếng Việt và hiển thị thông báo lỗi gọn rõ nếu Desktop bị chặn quyền ghi. Mở launcher để tự động cập nhật trực tiếp; bản dịch game và APK Android v2.1.10 giữ nguyên."
+    },
+    {
+      "id": "NOTIF-050",
+      "date": "2026-11-28",
+      "title": "Bản cập nhật Android v2.1.10: Gỡ hoàn toàn quyền Trợ năng",
+      "type": "release",
+      "content": "Launcher Android v2.1.10 gỡ hoàn toàn dịch vụ Trợ năng, quyền Hiển thị nổi và các nút yêu cầu cấp quyền này. Hãy mở game bằng lối tắt Chơi Stella VH để launcher kiểm tra cập nhật Yostar trước khi vào game; thông báo cập nhật nền và Local ADB khi cài hoặc khôi phục vẫn được giữ. Mở launcher để nhận cập nhật; bản dịch game giữ nguyên."
+    },
+    {
+      "id": "NOTIF-049",
+      "date": "2026-11-28",
+      "title": "Bản vá nóng v2.1.9: Phóng To & Đồng Bộ Lối Tắt Chơi Stella VH (Android & PC), Thêm Lại Đầy Đủ Nút Giải Thích",
+      "type": "release",
+      "content": "Bản vá nóng Launcher Android v2.1.9 và PC Launcher v2.1.9:\n• Vì sao có bản vá này: Nếu để bật Trợ năng hoặc Gỡ lỗi không dây liên tục trên Android, nhiều app ngân hàng, ví điện tử, VNeID hoặc game khác sẽ hay báo lỗi. Đồng thời bản v2.1.9 thêm lại các nút giải thích an toàn cạnh từng mục và đồng bộ trải nghiệm lối tắt bảo vệ lên cả PC.\n• Phóng to biểu tượng lối tắt & đồng bộ Android + PC: Icon tròn \"Chơi Stella VH\" (nền trong suốt, gắn cờ Việt Hoá và chữ ▶ CHƠI) được phóng to rõ ràng hơn, dùng chung đồng nhất giữa điện thoại Android và Desktop PC.\n• Cập nhật cơ chế cảnh báo trên PC giống Android: PC Launcher tự động hiện bảng Chibi hướng dẫn kiểm tra/tạo lối tắt Chơi Stella VH ngoài Desktop mỗi khi mở, tự cập nhật icon lối tắt cũ, và mặc định không cần chạy ngầm khay hệ thống (vẫn kiểm tra Yostar 0,2 giây mỗi khi bấm lối tắt và chặn cứng nếu có bản vá mới).\n• Khôi phục đầy đủ nút giải thích an toàn trên cả Android và PC: Thêm lại toàn bộ nút \"i\" bên cạnh từng mục bảo vệ và nút Cam kết an toàn · Tự kiểm tra bằng AI.\n• Mở launcher trên Android hoặc PC để tự động cập nhật trực tiếp lên v2.1.9."
+    },
+    {
+      "id": "NOTIF-048",
+      "date": "2026-11-28",
+      "title": "Bản vá nóng v2.1.8: Chế Độ An Toàn Không Cần Trợ Năng, Lối Tắt Chơi Stella VH Mới & Tự Tắt Local ADB",
+      "type": "release",
+      "content": "Bản vá nóng Launcher Android v2.1.8 (versionCode 31) và đồng bộ PC Launcher v2.1.8:\n• Lý do phát hành hotfix: Trợ năng (Accessibility) và Gỡ lỗi không dây (Local ADB) là các tính năng nhạy cảm trên Android — nếu bật thường xuyên không tắt dễ gây lỗi hoặc bị chặn ở ứng dụng khác (app ngân hàng, ví điện tử, VNeID, game chống cheat); nhưng nếu tắt mà không có lối tắt thay thế thì người chơi dễ bấm nhầm icon game gốc làm hỏng bản vá khi game cập nhật.\n• Lối tắt Chơi Stella VH mới & bảng hướng dẫn Chibi 4 bước: Thiết kế lại icon lối tắt tròn nền trong suốt nổi bật kèm logo cờ Việt Hoá để khó bấm nhầm; thêm bảng gợi ý dùng giao diện game và nhân vật Chibi tự kiểm tra lối tắt trên máy, hướng dẫn chi tiết cách cài và cách mở game an toàn mỗi khi mở launcher (không cần bật Trợ năng).\n• Tự động tắt Gỡ lỗi không dây: Ngay sau khi cài đặt hoặc khôi phục gốc xong, launcher tự động tắt Gỡ lỗi không dây & ngắt Local ADB (giữ nguyên khoá ghép đôi cho lần nối lại 1 chạm), kèm tuỳ chọn bật/tắt và nút tắt nhanh.\n• Mở launcher trên Android hoặc PC để tự động cập nhật trực tiếp lên v2.1.8."
+    },
+    {
+      "id": "NOTIF-047",
+      "date": "2026-11-28",
+      "title": "Bản vá nóng v2.1.7: Sửa Lỗi Đứt Kết Nối Local ADB (E-ADB-NOT-CONNECTED) Khi Khôi Phục Gốc Trên Android",
+      "type": "release",
+      "content": "Bản vá nóng Launcher Android v2.1.7 (versionCode 30) và đồng bộ PC Launcher v2.1.7:\n• Sửa triệt để lỗi báo chưa kết nối Local ADB (E-ADB-NOT-CONNECTED) khi bấm Khôi phục gốc trên Android: tách quét kích thước Persistent_Store (21.948+ tệp) sang tệp tạm trong vùng staging thay vì đổ trực tiếp qua kênh IPC 128 KiB.\n• Thu gọn lệnh đối chiếu MD5 theo lô (< 3 KiB), giữ ổn định phiên Local ADB đang kết nối và không che giấu nguyên nhân lỗi thực nếu đường truyền bị ngắt.\n• Mở launcher trên Android hoặc PC để tự động cập nhật trực tiếp lên v2.1.7."
+    }
+  ],
+  "stats": {
+    "clientGameVersion": "2.1.1",
+    "tableStrings": 48562,
+    "storyDialogues": 40093,
+    "totalStrings": 88655,
+    "bundlesPatched": 105,
+    "texturesPatched": 749
+  }
+}
