@@ -58,7 +58,9 @@ export function App() {
     heroImg.onerror = () => {
       if (active) setHeroArtReady(true);
     };
-    heroImg.src = isMobile ? './assets/art/hero-portrait.webp' : './assets/art/hero-keyart.webp';
+    heroImg.src = isMobile
+      ? './assets/art/hero-mobile-sky.webp'
+      : './assets/art/hero-monolith-sky.webp';
 
     return () => {
       active = false;

@@ -17,7 +17,7 @@ export function CompanionWidget({ data }: CompanionWidgetProps) {
       {open && (
         <div className="ss-companion-card" role="dialog" aria-label="Lối tắt nhanh Ma Vương">
           <div className="ss-companion-head">
-            <span className="ss-companion-title">Lối tắt Ma Vương</span>
+            <span className="ss-companion-title">Trợ lý Ma Vương</span>
             <button
               type="button"
               className="ss-companion-close"
@@ -34,7 +34,7 @@ export function CompanionWidget({ data }: CompanionWidgetProps) {
                 download={data.windows.fileName}
                 className="ss-companion-action"
               >
-                <span>Tải bản Windows (v{data.windows.version})</span>
+                <span>Tải Windows PC (v{data.windows.version})</span>
                 <PlatformIcon platform="windows" size={15} />
               </a>
             )}
@@ -44,7 +44,7 @@ export function CompanionWidget({ data }: CompanionWidgetProps) {
                 download={data.android.fileName}
                 className="ss-companion-action"
               >
-                <span>Tải bản Android (v{data.android.version})</span>
+                <span>Tải Android APK (v{data.android.version})</span>
                 <PlatformIcon platform="android" size={17} />
               </a>
             )}
@@ -57,16 +57,16 @@ export function CompanionWidget({ data }: CompanionWidgetProps) {
                 smoothScrollToSection('guide');
               }}
             >
-              <span>Xem hướng dẫn cài đặt</span>
-              <GameIcon name="book" size={14} />
+              <span>Xem cẩm nang cài đặt</span>
+              <GameIcon name="book" size={15} />
             </a>
             <a
-              href="https://discord.gg/a7t5tEasu"
+              href="https://discord.gg/stellasoravn"
               target="_blank"
               rel="noopener noreferrer"
               className="ss-companion-action"
             >
-              <span>Vào Discord cộng đồng</span>
+              <span>Hỗ trợ trên Discord</span>
               <SocialIcon brand="discord" size={15} />
             </a>
           </div>
@@ -76,12 +76,15 @@ export function CompanionWidget({ data }: CompanionWidgetProps) {
       <button
         type="button"
         className="ss-companion-fab"
-        aria-label={open ? 'Đóng lối tắt nhanh' : 'Mở lối tắt nhanh Ma Vương'}
         aria-expanded={open}
+        aria-label="Mở lối tắt nhanh Ma Vương"
+        title="Lối tắt nhanh Ma Vương"
         onClick={() => setOpen((v) => !v)}
-        title="Lối tắt tải nhanh"
       >
-        <img src="./assets/brand/companion-tyrant.png" alt="Trợ lý Ma Vương Stella Sora" />
+        <img
+          src="./assets/game/tyrant_avatar_circle.png"
+          alt="Trợ lý Ma Vương Stella Sora"
+        />
       </button>
     </div>
   );

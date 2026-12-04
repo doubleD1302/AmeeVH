@@ -1,14 +1,6 @@
-import { useRef, useState } from 'react';
-import {
-  usePrefersReducedMotion,
-  useScrollReveal,
-  useSectionParallax,
-} from '../hooks/useMotion';
-import {
-  formatBytes,
-  formatViDateTime,
-  formatViNumber,
-} from '../services/githubSync';
+import { useState } from 'react';
+import { useScrollReveal } from '../hooks/useMotion';
+import { formatBytes, formatViDateTime } from '../services/githubSync';
 import type { PlatformArtifact, SyncState } from '../types/release';
 import { GameIcon } from './GameIcon';
 import { PlatformIcon } from './PlatformIcon';
@@ -18,277 +10,264 @@ interface DownloadDeckProps {
   visitorPlatform: 'windows' | 'android' | 'other';
 }
 
-interface PlatformStageMeta {
-  indexNum: string;
+interface CommissionStageMeta {
+  code: string;
   os: 'windows' | 'android';
+  windowTitle: string;
   title: string;
   subtitle: string;
-  osTag: string;
-  bannerSrc: string;
-  videoSrc?: string;
-  bannerAlt: string;
-  ornamentSrc: string;
-  tone: 'cyan' | 'gold';
+  cgSrc: string;
+  cgAlt: string;
+  standeeSrc: string;
+  standeeAlt: string;
+  ctaVariant: 'turquoise' | 'cerulean';
   ctaLabel: string;
-  packHint: string;
+  barTone: 'navy' | 'teal';
   points: string[];
 }
 
-const WINDOWS_STAGE: PlatformStageMeta = {
-  indexNum: '01',
+const WINDOWS_META: CommissionStageMeta = {
+  code: 'ỦY THÁC #01 · WINDOWS PC',
   os: 'windows',
-  title: 'Windows PC',
-  subtitle: 'Hỗ trợ cả bản Yostar Launcher & Steam · Windows 10 / 11 (64-bit)',
-  osTag: 'WINDOWS PC',
-  bannerSrc: './assets/art/windows-nova.webp',
-  bannerAlt: 'Quảng trường Lục địa Nova — Bộ cài Stella Sora Windows PC',
-  ornamentSrc: './assets/ui/emblem_guild.png',
-  tone: 'cyan',
-  ctaLabel: 'Tải cho Windows',
-  packHint:
-    'Launcher tự động tải các gói này tốc độ cao và kiểm tra SHA-256; chỉ tải lẻ khi bạn muốn cài ngoại tuyến.',
+  windowTitle: 'Bộ Cài Launcher Windows PC — Yostar & Steam',
+  title: 'Stella Sora Việt Hóa · Windows PC',
+  subtitle: 'Tương thích Windows 10 / 11 (64-bit) · Chạy độc lập một tệp .exe duy nhất',
+  cgSrc: './assets/art/stage-pc-maptable.webp',
+  cgAlt: 'Bàn bản đồ Hiệp hội Lữ Khách Stella Sora',
+  standeeSrc: './assets/chars/standee-noya.webp',
+  standeeAlt: 'Noya — Lữ Khách đồng hành Stella Sora',
+  ctaVariant: 'turquoise',
+  ctaLabel: 'Tải cho Windows PC',
+  barTone: 'navy',
   points: [
-    'Tự động dò tìm cả bản cài Yostar chính thức và Steam (AppID 4813850), chuyển đổi linh hoạt không sao chép chéo.',
-    'Tải gói song song hiển thị tốc độ MB/s, tự sao lưu & khôi phục bản gốc chuẩn MD5 từ máy chủ Yostar không lỗi cập nhật game.',
-    'Tự động cập nhật trực tiếp ngay trong ứng dụng và tạo lối tắt bảo vệ "Chơi Stella VH" ngoài màn hình Desktop.',
+    'Tự động dò tìm cả bản cài Yostar Launcher chính thức và Steam (AppID 4813850), tách biệt nhật ký & sao lưu độc lập.',
+    'Tải song song tốc độ cao kèm kiểm chứng mã băm SHA-256; hỗ trợ Khôi phục gốc chuẩn MD5 từ máy chủ Yostar.',
+    'Tích hợp cập nhật trực tiếp 1 chạm ngay bên trong ứng dụng và tạo lối tắt bảo vệ "Chơi Stella VH" ngoài Desktop.',
   ],
 };
 
-const ANDROID_STAGE: PlatformStageMeta = {
-  indexNum: '02',
+const ANDROID_META: CommissionStageMeta = {
+  code: 'ỦY THÁC #02 · ANDROID LOCAL ADB',
   os: 'android',
-  title: 'Android',
-  subtitle: 'Android 11–16 · Cài trực tiếp qua Wi-Fi (Local ADB) ngay trên máy',
-  osTag: 'ANDROID APK',
-  bannerSrc: './assets/art/android-meadows.webp',
-  videoSrc: './assets/video/starlight-loop.mp4',
-  bannerAlt: 'Cự Tháp Tinh Tú trên thảo nguyên Nova — Bộ cài Stella Sora Android',
-  ornamentSrc: './assets/brand/shortcut-vh.png',
-  tone: 'gold',
-  ctaLabel: 'Tải cho Android',
-  packHint:
-    'Ứng dụng Android tự tải và cài đặt gói ảnh bên trong; bạn không cần tải riêng tệp .zip này.',
+  windowTitle: 'Ứng Dụng Cài Đặt Android — Wi-Fi Local ADB (Không Cần PC)',
+  title: 'Stella Sora Việt Hóa · Android APK',
+  subtitle: 'Dành cho Android 11 – 16 · Ghép đôi Gỡ lỗi không dây trực tiếp trên điện thoại',
+  cgSrc: './assets/art/stage-android-breeze.webp',
+  cgAlt: 'Bầu trời nắng sớm và Cự Tháp Tinh Tú trên Lục địa Nova',
+  standeeSrc: './assets/chars/standee-iris.webp',
+  standeeAlt: 'Iris — Lữ Khách đồng hành Stella Sora',
+  ctaVariant: 'cerulean',
+  ctaLabel: 'Tải APK cho Android',
+  barTone: 'teal',
   points: [
-    'Thao tác 100% trên điện thoại qua Gỡ lỗi không dây (Wi-Fi) — không cần cắm máy tính, không cần Root hay ứng dụng phụ.',
-    'An toàn cho app Ngân hàng & VNeID: Không yêu cầu quyền Trợ năng / Hiển thị nổi và tự tắt Gỡ lỗi không dây ngay sau khi cài.',
-    'Tích hợp lối tắt tròn "Chơi Stella VH" tự kiểm tra bản vá Yostar trước khi vào game và khôi phục gốc 1 chạm.',
+    'Cài trực tiếp toàn bộ thoại cốt truyện, bảng kỹ năng/đĩa nhạc và gói ảnh UI cho bản Global EN (com.YoStarEN.StellaSora) ngay trên máy.',
+    'Đã gỡ hoàn toàn quyền Trợ năng & Hiển thị nổi; mặc định tự động tắt Gỡ lỗi không dây sau khi cài để dùng Ngân hàng, VNeID bình thường.',
+    'Hỗ trợ tạo lối tắt tròn "Chơi Stella VH" ngoài màn hình chính để kiểm tra cập nhật game trước khi vào.',
   ],
 };
 
-interface PlatformStageProps {
-  artifact: PlatformArtifact | undefined;
-  meta: PlatformStageMeta;
+interface StageCardProps {
+  meta: CommissionStageMeta;
+  artifact: PlatformArtifact | null | undefined;
   recommended: boolean;
   reverse?: boolean;
 }
 
-function PlatformStage({ artifact, meta, recommended, reverse = false }: PlatformStageProps) {
-  const stageRef = useRef<HTMLElement | null>(null);
-  const reducedMotion = usePrefersReducedMotion();
-  useSectionParallax(stageRef);
+function CommissionStageCard({ meta, artifact, recommended, reverse = false }: StageCardProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const [showDetails, setShowDetails] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const isGold = meta.tone === 'gold';
-
-  const handleCopy = async (text: string, key: string) => {
+  const copyHash = async (sha: string) => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey(null), 2000);
+      await navigator.clipboard.writeText(sha);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Ignore clipboard permission blocks
+      // ignore clipboard errors
     }
   };
 
   return (
     <article
-      ref={stageRef}
-      className={`ss-stage ss-reveal-item ${reverse ? 'ss-stage--reverse' : ''} ${
-        isGold ? 'ss-stage--gold' : ''
+      className={`ss-commission-card ${reverse ? 'ss-commission-card--reverse' : ''} ${
+        recommended ? 'ss-commission-card--recommended' : ''
       }`}
     >
-      <div className="ss-stage-visual">
-        <div className="ss-stage-media-clip">
-          <div className="ss-stage-parallax">
-            <img
-              src={meta.bannerSrc}
-              alt={meta.bannerAlt}
-              className="ss-stage-img"
-              loading="lazy"
-            />
-            {meta.videoSrc && !reducedMotion && (
-              <video
-                className="ss-stage-video"
-                src={meta.videoSrc}
-                poster={meta.bannerSrc}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-hidden="true"
-              />
-            )}
-          </div>
-          <div className="ss-stage-media-scrim" aria-hidden="true" />
-          <div className="ss-stage-sheen" aria-hidden="true" />
-        </div>
-
-        <img
-          src={meta.ornamentSrc}
-          alt=""
-          aria-hidden="true"
-          className="ss-stage-ornament"
-        />
-
-        <span className="ss-stage-ghost-num" aria-hidden="true">
-          {meta.indexNum}
-        </span>
-
-        <div className="ss-stage-float-tags">
-          <span className={`ss-stage-tag ${isGold ? 'ss-stage-tag--gold' : ''}`}>
-            <PlatformIcon platform={meta.os} size={14} />
-            <span>{meta.osTag}</span>
-          </span>
-          {recommended && <span className="ss-stage-rec">Thiết bị của bạn</span>}
-        </div>
+      {/* Colorful Travel-Dossier Folder Tabs */}
+      <div className="ss-dossier-tabs-deco" aria-hidden="true">
+        <span className="ss-dossier-tab-chip ss-dossier-tab-chip--mint" />
+        <span className="ss-dossier-tab-chip ss-dossier-tab-chip--blue" />
+        <span className="ss-dossier-tab-chip ss-dossier-tab-chip--sky" />
       </div>
 
-      <div className="ss-stage-info">
-        <div className="ss-stage-head">
-          <div className="ss-stage-title-row">
-            <span className={`ss-stage-emblem ${isGold ? 'ss-stage-emblem--gold' : ''}`}>
-              <PlatformIcon platform={meta.os} size={22} />
-            </span>
-            <div>
-              <h3 className="ss-stage-title">{meta.title}</h3>
-              <p className="ss-stage-sub">{meta.subtitle}</p>
+      <div className="ss-porcelain-window">
+        <div className={`ss-window-bar ${meta.barTone === 'teal' ? 'ss-window-bar--teal' : ''}`}>
+          <div className="ss-window-bar-halftone" aria-hidden="true" />
+          <div className="ss-window-bar-left">
+            <img
+              src="./assets/game/crest_trekker_guild.png"
+              alt=""
+              aria-hidden="true"
+              className="ss-window-bar-icon"
+            />
+            <span className="ss-window-bar-title">{meta.windowTitle}</span>
+            {recommended && <span className="ss-window-bar-pill">Khuyên dùng cho thiết bị này</span>}
+          </div>
+          <img
+            src="./assets/game/window_controls_runic.png"
+            alt=""
+            aria-hidden="true"
+            className="ss-window-chrome-img"
+          />
+        </div>
+
+        <div className="ss-commission-body">
+          <div className="ss-commission-visual">
+            <img
+              src={meta.cgSrc}
+              alt={meta.cgAlt}
+              className="ss-commission-cg"
+              loading="lazy"
+            />
+            <div className="ss-commission-cg-veil" aria-hidden="true" />
+            <img
+              src={meta.standeeSrc}
+              alt={meta.standeeAlt}
+              className="ss-commission-standee"
+              loading="lazy"
+            />
+
+            <div className="ss-commission-float-badges">
+              {recommended && (
+                <span className="ss-float-chip ss-float-chip--recommend">
+                  ★ Thiết bị của bạn
+                </span>
+              )}
+              {artifact && (
+                <>
+                  <span className="ss-float-chip">v{artifact.version}</span>
+                  <span className="ss-float-chip">{formatBytes(artifact.size)}</span>
+                  {artifact.versionCode ? (
+                    <span className="ss-float-chip">Mã APK #{artifact.versionCode}</span>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
-          <span className={`ss-stage-version ${isGold ? 'ss-stage-version--gold' : ''}`}>
-            {artifact ? `v${artifact.version}` : '—'}
-          </span>
-        </div>
 
-        <div className="ss-spec-row">
-          <div className="ss-spec-item">
-            <span className="ss-spec-k">Dung lượng</span>
-            <span className="ss-spec-v">{artifact ? formatBytes(artifact.size) : '—'}</span>
-          </div>
-          <div className="ss-spec-item">
-            <span className="ss-spec-k">Cập nhật</span>
-            <span className="ss-spec-v">{formatViDateTime(artifact?.updatedAt)}</span>
-          </div>
-          <div className="ss-spec-item">
-            <span className="ss-spec-k">Lượt tải bản này</span>
-            <span className="ss-spec-v">
-              {artifact?.downloadCount !== null && artifact?.downloadCount !== undefined
-                ? formatViNumber(artifact.downloadCount)
-                : '—'}
-            </span>
-          </div>
-        </div>
+          <div className="ss-commission-info">
+            <div className="ss-commission-head">
+              <div>
+                <h3 className="ss-commission-title">{meta.title}</h3>
+                <p className="ss-commission-sub">{meta.subtitle}</p>
+              </div>
+              <img
+                src="./assets/game/star_prismatic.png"
+                alt=""
+                aria-hidden="true"
+                className="ss-commission-crest"
+              />
+            </div>
 
-        <ul className="ss-stage-points">
-          {meta.points.map((point, idx) => (
-            <li key={idx}>{point}</li>
-          ))}
-        </ul>
+            <ul className="ss-commission-points">
+              {meta.points.map((pt, idx) => (
+                <li key={idx}>
+                  <img
+                    src="./assets/game/star_gold_sm.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="ss-point-star"
+                  />
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
 
-        <div className="ss-stage-actions">
-          <a
-            href={artifact?.downloadUrl ?? '#'}
-            download={artifact?.fileName}
-            className={`ss-cta-btn ss-btn-shimmer ${
-              isGold ? 'ss-cta-btn--gold' : 'ss-cta-btn--cyan'
-            }`}
-            aria-disabled={!artifact}
-          >
-            <PlatformIcon platform={meta.os} size={20} />
-            <span className="ss-btn-title">
-              {meta.ctaLabel}
-              {artifact ? ` · v${artifact.version}` : ''}
-            </span>
-            <span className="ss-cta-star-accent" aria-hidden="true" />
-          </a>
+            {meta.os === 'android' && (
+              <div className="ss-android-vh-note">
+                <img src="./assets/brand/shortcut-vh.png" alt="Biểu tượng Chơi Stella VH" />
+                <span>
+                  Mẹo an toàn: Sau khi cài xong, bấm <strong>Tạo lối tắt Chơi Stella VH</strong> để tự kiểm tra bản cập nhật Yostar trước mỗi lần vào game.
+                </span>
+              </div>
+            )}
 
-          <button
-            type="button"
-            className="ss-hairline-toggle"
-            aria-expanded={showDetails}
-            onClick={() => setShowDetails((v) => !v)}
-          >
-            <span>Chi tiết tệp &amp; mã SHA-256</span>
-            <span className={`ss-chevron ${showDetails ? 'ss-chevron--open' : ''}`}>▼</span>
-          </button>
-        </div>
-
-        <div
-          className={`ss-collapse ${showDetails ? 'ss-collapse--open' : ''}`}
-          aria-hidden={!showDetails}
-        >
-          <div className="ss-collapse-inner">
-            {artifact && (
-              <div className="ss-data-drawer">
-                <div className="ss-detail-line">
-                  <span className="ss-spec-k">Tên tệp cài đặt</span>
-                  <code className="ss-inline-code">
-                    {artifact.fileName}
-                    {artifact.versionCode ? ` (versionCode ${artifact.versionCode})` : ''}
-                  </code>
-                </div>
-
-                <div>
-                  <div className="ss-spec-k" style={{ marginBottom: 6 }}>
-                    Mã băm kiểm chứng (SHA-256)
-                  </div>
-                  {artifact.sha256 ? (
-                    <div className="ss-textbox-field">
-                      <code className="ss-hash-code">{artifact.sha256}</code>
-                      <button
-                        type="button"
-                        className={`ss-copy-btn ${
-                          copiedKey === `${artifact.platform}-sha` ? 'ss-copy-btn--done' : ''
-                        }`}
-                        onClick={() => handleCopy(artifact.sha256!, `${artifact.platform}-sha`)}
-                      >
-                        <GameIcon
-                          name={copiedKey === `${artifact.platform}-sha` ? 'check' : 'copy'}
-                          size={13}
-                        />
-                        {copiedKey === `${artifact.platform}-sha` ? 'Đã chép' : 'Sao chép'}
-                      </button>
-                    </div>
-                  ) : (
-                    <span style={{ color: 'var(--ss-muted)' }}>
-                      Đang đồng bộ mã SHA-256 từ GitHub Release…
+            <div className="ss-commission-actions">
+              {artifact && (
+                <a
+                  href={artifact.downloadUrl}
+                  download={artifact.fileName}
+                  className={`ss-game-cta ss-game-cta--${meta.ctaVariant}`}
+                >
+                  <span className="ss-game-cta-icon">
+                    <PlatformIcon platform={meta.os} size={20} />
+                  </span>
+                  <span className="ss-game-cta-copy">
+                    <span className="ss-game-cta-main">{meta.ctaLabel}</span>
+                    <span className="ss-game-cta-sub">
+                      {artifact.fileName} · {formatBytes(artifact.size)}
                     </span>
-                  )}
+                  </span>
+                </a>
+              )}
+
+              <button
+                type="button"
+                className="ss-sha-toggle"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen((v) => !v)}
+              >
+                <img
+                  src="./assets/game/icon_verify_check.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="ss-sha-Toggle-icon"
+                />
+                <span>Chi tiết tệp &amp; mã SHA-256</span>
+              </button>
+            </div>
+
+            {drawerOpen && artifact && (
+              <div className="ss-tech-drawer">
+                <div className="ss-hairline-row">
+                  <span className="ss-hairline-label">Tên tệp cài đặt</span>
+                  <span className="ss-hairline-mono">{artifact.fileName}</span>
                 </div>
+                <div className="ss-hairline-row">
+                  <span className="ss-hairline-label">Cập nhật lúc</span>
+                  <span>{formatViDateTime(artifact.updatedAt)}</span>
+                </div>
+                {artifact.sha256 && (
+                  <div className="ss-hairline-row">
+                    <span className="ss-hairline-label">SHA-256 bộ cài</span>
+                    <span className="ss-hairline-mono">{artifact.sha256}</span>
+                    <button
+                      type="button"
+                      className="ss-copy-btn"
+                      onClick={() => void copyHash(artifact.sha256!)}
+                    >
+                      <GameIcon name={copied ? 'check' : 'copy'} size={13} />
+                      <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
+                    </button>
+                  </div>
+                )}
 
                 {artifact.supplementalPacks.length > 0 && (
-                  <div className="ss-packs-list">
-                    <div className="ss-spec-k">Gói dữ liệu đi kèm trên GitHub Release</div>
-                    <div style={{ color: 'var(--ss-muted)', marginBottom: 4 }}>
-                      {meta.packHint}
+                  <>
+                    <div className="ss-pack-head">
+                      Gói dữ liệu lẻ (Launcher tự tải tự động — chỉ tải tay khi cài ngoại tuyến)
                     </div>
                     {artifact.supplementalPacks.map((pack) => (
-                      <div key={pack.fileName} className="ss-pack-item">
+                      <div key={pack.fileName} className="ss-hairline-row">
                         <span>
-                          {pack.label} ({formatBytes(pack.size)})
+                          <strong>{pack.label}</strong> ({formatBytes(pack.size)})
                         </span>
-                        <a
-                          href={pack.downloadUrl}
-                          download={pack.fileName}
-                          className="ss-inline-link"
-                        >
-                          Tải gói lẻ
+                        <a href={pack.downloadUrl} download={pack.fileName} className="ss-pack-link">
+                          {pack.fileName} ↓
                         </a>
                       </div>
                     ))}
-                  </div>
+                  </>
                 )}
               </div>
             )}
@@ -307,30 +286,42 @@ export function DownloadDeck({ syncState, visitorPlatform }: DownloadDeckProps) 
     <section
       id="download"
       ref={ref}
-      className={`ss-section ss-download-section ss-reveal ${visible ? 'ss-reveal--visible' : ''}`}
+      className={`ss-section ss-reveal ${visible ? 'ss-reveal--visible' : ''}`}
     >
       <div className="ss-container">
         <div className="ss-section-head">
-          <div className="ss-section-title-row">
-            <span className="ss-accent-bar" aria-hidden="true" />
-            <h2 className="ss-section-title">TẢI BỘ CÀI VIỆT HÓA</h2>
-            <span className="ss-halftone-fill" aria-hidden="true" />
+          <div className="ss-ribbon-bar">
+            <div className="ss-ribbon-tag">
+              <img
+                src="./assets/game/icon_download.png"
+                alt=""
+                aria-hidden="true"
+                className="ss-ribbon-icon"
+              />
+              <h2 className="ss-ribbon-title">Chọn Bộ Cài Theo Thiết Bị</h2>
+            </div>
+            <div className="ss-ribbon-halftone" aria-hidden="true" />
+            <img
+              src="./assets/game/runes_blue.png"
+              alt=""
+              aria-hidden="true"
+              className="ss-ribbon-runes"
+            />
           </div>
           <p className="ss-section-sub">
-            Tệp cài đặt được tải trực tiếp từ GitHub Releases chính thức của dự án, không quảng cáo
-            và không qua liên kết rút gọn trung gian.
+            Liên kết tải trực tiếp từ kho phát hành chính thức <strong>AmeeVH</strong>, kèm kiểm chứng toàn vẹn mã băm SHA-256 và cơ chế tự động cập nhật trong ứng dụng.
           </p>
         </div>
 
         <div className="ss-stages-stack">
-          <PlatformStage
+          <CommissionStageCard
+            meta={WINDOWS_META}
             artifact={data?.windows}
-            meta={WINDOWS_STAGE}
             recommended={visitorPlatform === 'windows'}
           />
-          <PlatformStage
+          <CommissionStageCard
+            meta={ANDROID_META}
             artifact={data?.android}
-            meta={ANDROID_STAGE}
             recommended={visitorPlatform === 'android'}
             reverse
           />

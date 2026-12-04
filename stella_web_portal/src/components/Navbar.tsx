@@ -12,11 +12,40 @@ interface NavbarProps {
   activeSection: string;
 }
 
+interface DiscTrack {
+  id: string;
+  title: string;
+  src: string;
+  cover: string;
+}
+
+const DISC_TRACKS: readonly DiscTrack[] = [
+  {
+    id: 'nova-main',
+    title: 'Đĩa Nhạc: Khúc Dạo Đầu Nova',
+    src: './assets/audio/bgm_nova_main.mp3',
+    cover: './assets/discs/disc-crisp-morning.webp',
+  },
+  {
+    id: 'crisp-morning',
+    title: '211001 · Bình Minh Trong Trẻo',
+    src: './assets/audio/disc_crisp_morning.ogg',
+    cover: './assets/discs/disc-crisp-morning.webp',
+  },
+  {
+    id: 'sunny-breeze',
+    title: '211002 · Gió Nắng Ban Mai',
+    src: './assets/audio/disc_sunny_breeze.ogg',
+    cover: './assets/discs/disc-sunny-breeze.webp',
+  },
+];
+
 const NAV_ITEMS = [
-  { id: 'download', label: 'Tải bộ cài' },
-  { id: 'guide', label: 'Hướng dẫn' },
-  { id: 'changelog', label: 'Bản cập nhật' },
-  { id: 'faq', label: 'Hỏi đáp' },
+  { id: 'top', label: 'Tổng quan', sprite: './assets/game/icon_home.png', wide: false },
+  { id: 'download', label: 'Tải bộ cài', sprite: './assets/game/icon_download.png', wide: false },
+  { id: 'guide', label: 'Hướng dẫn', sprite: './assets/game/icon_handbook.png', wide: true },
+  { id: 'changelog', label: 'Thông báo', sprite: './assets/game/icon_notice.png', wide: false },
+  { id: 'faq', label: 'Hỏi đáp', sprite: './assets/game/icon_help.png', wide: false },
 ] as const;
 
 export function Navbar({
@@ -26,7 +55,8 @@ export function Navbar({
   activeSection,
 }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
-  const [bgmPlaying, setBgmPlaying] = useState(false);
+  const [trackIndex, setTrackIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -44,21 +74,41 @@ export function Navbar({
     };
   }, []);
 
-  const toggleBgm = () => {
+  const currentTrack = DISC_TRACKS[trackIndex] ?? DISC_TRACKS[0];
+
+  const loadAndPlay = (nextIdx: number, shouldPlay: boolean) => {
     let audio = audioRef.current;
     if (!audio) {
-      audio = new Audio('./assets/audio/bgm_launch.m4a');
+      audio = new Audio();
       audio.loop = true;
-      audio.volume = 0.55;
-      audio.addEventListener('play', () => setBgmPlaying(true));
-      audio.addEventListener('pause', () => setBgmPlaying(false));
+      audio.volume = 0.52;
+      audio.addEventListener('play', () => setPlaying(true));
+      audio.addEventListener('pause', () => setPlaying(false));
       audioRef.current = audio;
     }
-    if (audio.paused) {
-      void audio.play().catch(() => setBgmPlaying(false));
+    const target = DISC_TRACKS[nextIdx] ?? DISC_TRACKS[0];
+    if (!audio.src.endsWith(target.src.replace('./', '/'))) {
+      audio.src = target.src;
+    }
+    if (shouldPlay) {
+      void audio.play().catch(() => setPlaying(false));
     } else {
       audio.pause();
     }
+  };
+
+  const togglePlay = () => {
+    if (playing) {
+      audioRef.current?.pause();
+    } else {
+      loadAndPlay(trackIndex, true);
+    }
+  };
+
+  const switchDisc = () => {
+    const nextIdx = (trackIndex + 1) % DISC_TRACKS.length;
+    setTrackIndex(nextIdx);
+    loadAndPlay(nextIdx, true);
   };
 
   const handleNavClick = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -70,13 +120,13 @@ export function Navbar({
     ? `v${syncState.data.displayVersion}`
     : '…';
 
+  const noticeCount = syncState.data?.announcements?.length ?? 0;
+
   const statusText = syncState.syncing
-    ? 'Đang kiểm tra…'
+    ? 'Đang đồng bộ…'
     : syncState.source === 'live'
-      ? 'Bản mới nhất'
-      : syncState.source === 'cached'
-        ? 'Đã lưu gần đây'
-        : 'Bản lưu sẵn';
+      ? 'GitHub: Sẵn sàng'
+      : 'Bản lưu sẵn';
 
   const dotClass = syncState.syncing
     ? 'ss-status-dot--syncing'
@@ -94,13 +144,18 @@ export function Navbar({
           aria-label="Stella Sora Việt Hóa"
         >
           <img
-            src="./assets/brand/logo-stella-sora.webp"
+            src="./assets/game/star_prismatic.png"
+            alt=""
+            aria-hidden="true"
+            className="ss-brand-star"
+          />
+          <img
+            src="./assets/brand/logo-white.webp"
             alt="Stella Sora"
             className="ss-brand-logo"
           />
-          <span className="ss-brand-meta">
+          <span className="ss-brand-tag">
             <span>Việt Hóa</span>
-            <span className="ss-brand-sep" aria-hidden="true" />
             <span className="ss-brand-ver">{versionLabel}</span>
           </span>
         </a>
@@ -113,31 +168,57 @@ export function Navbar({
               onClick={handleNavClick(item.id)}
               className={`ss-nav-link ${activeSection === item.id ? 'ss-nav-link--active' : ''}`}
             >
-              {item.label}
+              <img
+                src={item.sprite}
+                alt=""
+                aria-hidden="true"
+                className={`ss-nav-sprite ${item.wide ? 'ss-nav-sprite--wide' : ''}`}
+              />
+              <span>{item.label}</span>
+              {item.id === 'changelog' && noticeCount > 0 && (
+                <span className="ss-nav-badge">{Math.min(noticeCount, 9)}</span>
+              )}
             </a>
           ))}
         </nav>
 
         <div className="ss-nav-actions">
-          <button
-            type="button"
-            className={`ss-bgm-btn ${bgmPlaying ? 'ss-bgm-btn--playing' : ''}`}
-            onClick={toggleBgm}
-            aria-pressed={bgmPlaying}
-            aria-label={bgmPlaying ? 'Tắt nhạc nền Stella Sora' : 'Bật nhạc nền Stella Sora'}
-            title={bgmPlaying ? 'Tắt nhạc nền' : 'Nghe nhạc nền Stella Sora'}
-          >
-            {bgmPlaying ? (
-              <span className="ss-eq-bars" aria-hidden="true">
-                <span className="ss-eq-bar" />
-                <span className="ss-eq-bar" />
-                <span className="ss-eq-bar" />
-                <span className="ss-eq-bar" />
+          {/* Interactive In-Game Runic Vinyl Disc Mini-Turntable */}
+          <div className="ss-disc-player" role="group" aria-label="Máy phát Đĩa Nhạc Stella Sora">
+            <button
+              type="button"
+              className="ss-disc-toggle"
+              onClick={togglePlay}
+              aria-pressed={playing}
+              aria-label={playing ? 'Tạm dừng Đĩa Nhạc Stella Sora' : 'Phát Đĩa Nhạc Stella Sora'}
+              title={`${playing ? 'Đang phát' : 'Bấm để nghe'} — ${currentTrack.title}`}
+            >
+              <span className="ss-disc-vinyl-wrap">
+                <img
+                  src="./assets/discs/vinyl-disc.webp"
+                  alt=""
+                  aria-hidden="true"
+                  className={`ss-disc-vinyl ${playing ? 'ss-disc-vinyl--spinning' : ''}`}
+                />
+                <img
+                  src={currentTrack.cover}
+                  alt=""
+                  aria-hidden="true"
+                  className="ss-disc-cover-dot"
+                />
               </span>
-            ) : (
-              <GameIcon name="music" size={16} />
-            )}
-          </button>
+              <span className="ss-disc-title">{currentTrack.title}</span>
+            </button>
+            <button
+              type="button"
+              className="ss-disc-next"
+              onClick={switchDisc}
+              aria-label="Đổi Đĩa Nhạc kế tiếp"
+              title="Đổi sang Đĩa Nhạc khác trong game"
+            >
+              <GameIcon name="music" size={13} />
+            </button>
+          </div>
 
           <button
             type="button"
@@ -150,7 +231,7 @@ export function Navbar({
             <span>{statusText}</span>
             <GameIcon
               name="refresh"
-              size={14}
+              size={13}
               className={syncState.syncing ? 'ss-icon-spin' : ''}
             />
           </button>
@@ -162,7 +243,7 @@ export function Navbar({
             className="ss-repo-btn"
             aria-label="Mở trang phát hành trên GitHub"
           >
-            <SocialIcon brand="github" size={16} />
+            <SocialIcon brand="github" size={15} />
             <span className="ss-repo-btn-label">GitHub</span>
           </a>
         </div>

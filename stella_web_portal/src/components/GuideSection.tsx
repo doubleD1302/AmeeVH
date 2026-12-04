@@ -1,6 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
-import { useScrollReveal, useSectionParallax } from '../hooks/useMotion';
-import { GameIcon } from './GameIcon';
+import { useState } from 'react';
+import { useScrollReveal } from '../hooks/useMotion';
 import { PlatformIcon } from './PlatformIcon';
 
 interface GuideSectionProps {
@@ -9,256 +8,273 @@ interface GuideSectionProps {
 
 interface GuideStep {
   num: string;
+  shortLabel: string;
   title: string;
   bullets: string[];
   note?: string;
 }
 
-const WINDOWS_STEPS: GuideStep[] = [
+const WINDOWS_STEPS: readonly GuideStep[] = [
   {
-    num: '01',
-    title: 'Mở game bản Global EN một lần rồi đóng hẳn game',
+    num: 'Bước 01',
+    shortLabel: 'Cập nhật game EN',
+    title: 'Mở game Stella Sora bản Global EN một lần rồi thoát hoàn toàn',
     bullets: [
-      'Đảm bảo Stella Sora bản Global EN (trên Yostar Launcher hoặc Steam) đã tải đầy đủ tài nguyên vào màn hình chính ít nhất một lần.',
-      'Thoát hoàn toàn khỏi game trước khi chạy bộ cài để tránh khóa tệp.',
+      'Đảm bảo Stella Sora trên Yostar Launcher hoặc Steam đã tải đầy đủ tài nguyên vào màn hình đăng nhập ít nhất một lần.',
+      'Đóng hẳn trò chơi trước khi mở bộ cài Việt hóa để không bị khóa tệp tài nguyên.',
     ],
   },
   {
-    num: '02',
-    title: 'Tải và khởi chạy Launcher Stella Sora Việt Hóa (.exe)',
+    num: 'Bước 02',
+    shortLabel: 'Chạy Launcher .exe',
+    title: 'Khởi chạy StellaSora-Windows_v*.exe',
     bullets: [
-      'Bấm nút Tải cho Windows ở trên và mở tệp StellaSora-Windows_v*.exe vừa tải về (tệp chạy độc lập, không cần cài thêm Python hay công cụ ngoài).',
-      'Nếu Windows SmartScreen hiện bảng xanh "Windows protected your PC", chọn "More info" (Thông tin thêm) → "Run anyway" (Vẫn chạy).',
+      'Mở trực tiếp tệp .exe vừa tải về (tệp di động độc lập, không cần cài thêm Python hay thư viện ngoài).',
+      'Nếu Windows SmartScreen hiện bảng xanh "Windows protected your PC", chọn "More info" → "Run anyway" (Vẫn chạy).',
     ],
-    note: 'Bảng thông báo này xuất hiện do ứng dụng cộng đồng miễn phí không mua chứng thư số thương mại của Microsoft.',
+    note: 'Ứng dụng cộng đồng phi thương mại nên không mua chứng thư số EV trả phí của Microsoft.',
   },
   {
-    num: '03',
-    title: 'Dò tìm thư mục game & bấm Cài Việt hóa',
+    num: 'Bước 03',
+    shortLabel: 'Dò tìm & Cài đặt',
+    title: 'Dò tìm thư mục game và bấm [ Cài Việt hóa ]',
     bullets: [
-      'Trên màn hình Tổng quan, bấm "Dò tìm" để Launcher tự nhận diện thư mục chứa StellaSora.exe (hỗ trợ cả Yostar lẫn Steam).',
-      'Bấm [ Cài Việt hóa ] — ứng dụng sẽ tự tạo bản sao lưu gốc, tải gói song song, đối chiếu mã SHA-256 và áp dụng bản dịch + gói ảnh UI.',
+      'Bấm "Dò tìm" trên màn hình Tổng quan để ứng dụng tự nhận diện nơi chứa StellaSora.exe (nếu cài cả Yostar lẫn Steam, ứng dụng sẽ cho bạn chọn đúng bản đang chơi).',
+      'Bấm [ Cài Việt hóa ] — ứng dụng tự tạo bản sao lưu SHA-256, tải gói dữ liệu song song và áp dụng bản dịch + ảnh UI.',
     ],
   },
   {
-    num: '04',
-    title: 'Vào game an toàn qua lối tắt "Chơi Stella VH"',
+    num: 'Bước 04',
+    shortLabel: 'Mở qua Chơi Stella VH',
+    title: 'Vào game an toàn bằng lối tắt "Chơi Stella VH"',
     bullets: [
-      'Sử dụng lối tắt tròn "Chơi Stella VH" ngoài Desktop để Launcher kiểm tra nhanh bản cập nhật mới từ Yostar (0,2 giây) trước khi mở game, tránh lỗi lệch tệp khi game có bản vá mới.',
-      'Tên kỹ năng và tên Tiềm năng được giữ tiếng Anh gốc (phần mô tả là Tiếng Việt đầy đủ) để tương thích máy chủ và dễ tra cứu đội hình.',
+      'Mở game qua biểu tượng "Chơi Stella VH" ngoài màn hình Desktop để Launcher kiểm tra máy chủ Yostar trong 0,2 giây trước mỗi lần chơi.',
+      'Khi game gốc có bản cập nhật lớn mới, Launcher sẽ nhắc bạn bấm "Khôi phục gốc" trước khi cập nhật để không bao giờ gặp lỗi kiểm tra tệp.',
     ],
-    note: 'Khi tự đặt tên Thiết lập sẵn Tiềm năng (Preset) trong game, hãy gõ không dấu để máy chủ chấp nhận lưu.',
   },
 ];
 
-const ANDROID_STEPS: GuideStep[] = [
+const ANDROID_STEPS: readonly GuideStep[] = [
   {
-    num: '01',
-    title: 'Chuẩn bị điện thoại Android 11+ & mạng Wi-Fi',
+    num: 'Bước 01',
+    shortLabel: 'Mở game Global EN',
+    title: 'Tải đầy đủ dữ liệu trong game Stella Sora Global EN rồi đóng hẳn game',
     bullets: [
-      'Cài và mở Stella Sora bản Global EN (com.YoStarEN.StellaSora) tải đủ dữ liệu một lần, sau đó vuốt đóng hẳn game khỏi đa nhiệm.',
-      'Kết nối điện thoại vào mạng Wi-Fi (tính năng Gỡ lỗi không dây của Android yêu cầu Wi-Fi ở bước ghép nối, sau khi cài xong chơi bằng 4G/5G bình thường).',
+      'Mở Stella Sora (com.YoStarEN.StellaSora) tải xong tài nguyên lần đầu tới sảnh đăng nhập, sau đó vuốt đóng hoàn toàn game.',
+      'Đảm bảo điện thoại đang kết nối mạng Wi-Fi ổn định (cần Wi-Fi để hệ thống Android cho phép Gỡ lỗi không dây).',
     ],
   },
   {
-    num: '02',
-    title: 'Cài đặt ứng dụng Stella Sora Việt Hóa (.apk)',
+    num: 'Bước 02',
+    shortLabel: 'Bật Gỡ lỗi không dây',
+    title: 'Bật Tùy chọn nhà phát triển & Gỡ lỗi không dây (Wireless Debugging)',
     bullets: [
-      'Tải tệp StellaSora-Android_v*.apk ở mục trên và mở để cài đặt.',
-      'Cho phép quyền Thông báo khi ứng dụng hỏi để hiển thị khung nhập mã ghép đôi 6 số thuận tiện ngay trên thanh thông báo.',
+      'Vào Cài đặt → Giới thiệu điện thoại → chạm 7 lần liên tiếp vào "Số bản dựng" (hoặc Phiên bản OS) để mở Tùy chọn nhà phát triển.',
+      'Vào Tùy chọn nhà phát triển → bật "Gỡ lỗi không dây" (Wireless debugging) và chọn "Cho phép" đối với mạng Wi-Fi hiện tại.',
     ],
   },
   {
-    num: '03',
-    title: 'Bật Tùy chọn nhà phát triển & Gỡ lỗi không dây',
+    num: 'Bước 03',
+    shortLabel: 'Ghép đôi mã 6 số',
+    title: 'Ghép đôi Local ADB ngay trên thanh thông báo (chỉ làm lần đầu)',
     bullets: [
-      'Mở Cài đặt điện thoại → Giới thiệu điện thoại (hoặc Thông tin phần mềm trên Samsung) → chạm 7 lần liên tiếp vào "Số bản dựng" (trên Xiaomi chạm 7 lần vào Phiên bản HyperOS / MIUI).',
-      'Vào Tùy chọn nhà phát triển → bật "Gỡ lỗi không dây" (Wireless debugging) và chọn Cho phép trên mạng Wi-Fi hiện tại.',
+      'Mở ứng dụng Stella Sora Việt Hóa vừa cài → bấm "Bắt đầu ghép đôi" rồi mở màn hình Gỡ lỗi không dây → chọn "Ghép nối thiết bị bằng mã ghép nối".',
+      'Nhập Mã ghép nối 6 chữ số ngay trên khung thông báo nổi của ứng dụng Việt Hóa.',
+    ],
+    note: 'Từ lần cập nhật sau, ứng dụng tự nhớ khóa ghép đôi — bạn chỉ cần bật công tắc Gỡ lỗi không dây là kết nối ngay.',
+  },
+  {
+    num: 'Bước 04',
+    shortLabel: 'Cài đặt Việt hóa',
+    title: 'Bấm [ Cài đặt / Cập nhật Việt Hóa ] và chờ hoàn tất 100%',
+    bullets: [
+      'Ứng dụng sẽ tự tải gói dữ liệu cốt truyện, kỹ năng, đĩa nhạc và gói ảnh UI Android, đối chiếu mã SHA-256 và chép vào thư mục dữ liệu game.',
+      'Ngay sau khi cài xong, ứng dụng mặc định tự động tắt Gỡ lỗi không dây để các ứng dụng Ngân hàng, ví điện tử và VNeID hoạt động bình thường.',
     ],
   },
   {
-    num: '04',
-    title: 'Ghép đôi mã 6 số lần đầu (các lần sau chỉ cần 1 chạm)',
+    num: 'Bước 05',
+    shortLabel: 'Tạo lối tắt tròn',
+    title: 'Ghim lối tắt tròn "Chơi Stella VH" ra màn hình chính',
     bullets: [
-      'Trong ứng dụng Việt hóa, mở mục Local ADB → bấm "Ghép đôi qua thông báo" để chuyển sang trang Gỡ lỗi không dây.',
-      'Chạm dòng "Ghép đôi thiết bị bằng mã ghép nối" để hiện mã 6 số, sau đó kéo thanh thông báo xuống nhập 6 số vào ô trả lời (không bấm thoát làm đóng hộp thoại mã).',
-    ],
-    note: 'Chỉ cần ghép đôi 1 lần duy nhất. Ở các bản cập nhật sau, bạn chỉ việc bật Gỡ lỗi không dây rồi bấm "Kết nối nhanh".',
-  },
-  {
-    num: '05',
-    title: 'Cài Việt hóa & tạo lối tắt "Chơi Stella VH"',
-    bullets: [
-      'Quay lại màn hình Tổng quan, bấm [ Cài Việt hóa ] và chờ hoàn tất. Ứng dụng sẽ tự động tắt Gỡ lỗi không dây ngay sau khi cài để không ảnh hưởng app Ngân hàng hay VNeID.',
-      'Tạo lối tắt tròn "Chơi Stella VH" ra màn hình chính điện thoại để mở game an toàn mỗi ngày (không cần quyền Trợ năng hay Hiển thị nổi).',
+      'Bấm "Tạo lối tắt Chơi Stella VH" trong ứng dụng để đặt biểu tượng tròn ra màn hình chính điện thoại.',
+      'Mở game từ lối tắt này mỗi ngày để tự động kiểm tra cập nhật máy chủ Yostar trước khi vào game.',
     ],
   },
 ];
 
 const OEM_NOTES = [
   {
-    oem: 'OPPO / Realme / OnePlus (ColorOS / OxygenOS)',
-    tip: 'Trong Tùy chọn nhà phát triển, kéo xuống cuối cùng và BẬT dòng "Tắt giám sát quyền" (Disable permission monitoring), sau đó tắt rồi bật lại Gỡ lỗi không dây để tránh lỗi chặn ghi thư mục Android/data (E-ADB-PERM).',
+    brand: 'OPPO · Realme · OnePlus (ColorOS / OxygenOS)',
+    steps:
+      'Kéo xuống cuối cùng của "Tùy chọn nhà phát triển" → BẬT mục "Tắt giám sát quyền" (Disable permission monitoring) để không bị báo lỗi quyền E-ADB-PERM khi ghi dữ liệu.',
   },
   {
-    oem: 'Xiaomi / Redmi / POCO (HyperOS / MIUI)',
-    tip: 'Trong Tùy chọn nhà phát triển, bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" và cho phép Thông báo nổi đối với ứng dụng Stella Sora Việt Hóa để nhập mã 6 số nhanh.',
+    brand: 'Xiaomi · Redmi · POCO (HyperOS / MIUI)',
+    steps:
+      'Trong "Tùy chọn nhà phát triển", ngoài Gỡ lỗi không dây cần BẬT thêm "Gỡ lỗi USB (Cài đặt bảo mật)" — chấp nhận 3 cảnh báo đếm ngược, sau đó tắt rồi bật lại Gỡ lỗi không dây.',
   },
   {
-    oem: 'Samsung Galaxy (One UI)',
-    tip: 'Mục "Số hiệu bản tạo" nằm trong Cài đặt → Thông tin điện thoại → Thông tin phần mềm. Khi hiện mã 6 số, kéo thanh thông báo từ trên xuống để nhập mã hoặc dùng Chia đôi màn hình.',
+    brand: 'Samsung Galaxy (One UI 6 / 7)',
+    steps:
+      'Nếu mục Gỡ lỗi không dây bị mờ không bật được, hãy vào Cài đặt → Bảo mật và quyền riêng tư → Trình tự động chặn (Auto Blocker) → Tạm tắt trong lúc cài đặt.',
   },
   {
-    oem: 'Vivo / iQOO (FuntouchOS / OriginOS)',
-    tip: 'Giữ kết nối Wi-Fi ổn định trong suốt 20 giây cài đặt và bật quyền hiển thị Thông báo cho ứng dụng để nhận ô nhập mã ghép đôi trực tiếp.',
+    brand: 'Vivo · iQOO (OriginOS / FuntouchOS)',
+    steps:
+      'Trong "Tùy chọn nhà phát triển", bật "Gỡ lỗi không dây" và bật thêm mục "Cho phép sửa đổi quyền qua ADB" (nếu máy có hiển thị) trước khi bấm Cài đặt.',
   },
-];
+] as const;
 
 export function GuideSection({ defaultTab }: GuideSectionProps) {
   const { ref, visible } = useScrollReveal<HTMLElement>(0.04);
-  const timelineRef = useRef<HTMLOListElement | null>(null);
   const [tab, setTab] = useState<'windows' | 'android'>(defaultTab);
-  const [showOem, setShowOem] = useState(false);
-  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [oemOpen, setOemOpen] = useState(defaultTab === 'android');
+
   const steps = tab === 'windows' ? WINDOWS_STEPS : ANDROID_STEPS;
-
-  const handleTimelineProgress = useCallback(
-    (progress: number) => {
-      const nextIdx = Math.min(steps.length - 1, Math.floor(progress * steps.length));
-      setActiveStepIdx((prev) => (prev === nextIdx ? prev : nextIdx));
-    },
-    [steps.length]
-  );
-
-  useSectionParallax(timelineRef, handleTimelineProgress, tab);
 
   return (
     <section
       id="guide"
       ref={ref}
-      className={`ss-section ss-guide-section ss-reveal ${visible ? 'ss-reveal--visible' : ''}`}
+      className={`ss-section ss-reveal ${visible ? 'ss-reveal--visible' : ''}`}
     >
       <div className="ss-container">
         <div className="ss-section-head">
-          <div className="ss-section-title-row">
-            <span className="ss-accent-bar" aria-hidden="true" />
-            <h2 className="ss-section-title">HƯỚNG DẪN CÀI ĐẶT</h2>
-            <span className="ss-halftone-fill" aria-hidden="true" />
+          <div className="ss-ribbon-bar">
+            <div className="ss-ribbon-tag">
+              <img
+                src="./assets/game/icon_handbook.png"
+                alt=""
+                aria-hidden="true"
+                className="ss-ribbon-icon"
+              />
+              <h2 className="ss-ribbon-title">Cẩm Nang Cài Đặt Chi Tiết</h2>
+            </div>
+            <div className="ss-ribbon-halftone" aria-hidden="true" />
+            <img
+              src="./assets/game/runes_blue.png"
+              alt=""
+              aria-hidden="true"
+              className="ss-ribbon-runes"
+            />
           </div>
           <p className="ss-section-sub">
-            Quy trình cài đặt an toàn, tự động sao lưu dữ liệu gốc cho từng nền tảng.
+            Quy trình cài đặt chuẩn an toàn cho từng nền tảng — tự sao lưu dữ liệu gốc và cập nhật trực tiếp không cần tải lại từ đầu.
           </p>
         </div>
 
-        <div
-          className={`ss-pill-switch ${tab === 'android' ? 'ss-pill-switch--right' : ''}`}
-          role="tablist"
-          aria-label="Chọn nền tảng xem hướng dẫn"
-        >
-          <span className="ss-pill-switch-thumb" aria-hidden="true" />
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'windows'}
-            className={`ss-pill-tab ${tab === 'windows' ? 'ss-pill-tab--active' : ''}`}
-            onClick={() => setTab('windows')}
-          >
-            <PlatformIcon platform="windows" size={17} />
-            <span>Windows PC</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'android'}
-            className={`ss-pill-tab ${tab === 'android' ? 'ss-pill-tab--active' : ''}`}
-            onClick={() => setTab('android')}
-          >
-            <PlatformIcon platform="android" size={19} />
-            <span>Android</span>
-          </button>
-        </div>
-
-        <ol key={tab} ref={timelineRef} className="ss-timeline ss-tab-fade" role="tabpanel">
-          <span className="ss-timeline-rail" aria-hidden="true">
-            <span className="ss-timeline-rail-fill" />
-          </span>
-
-          {steps.map((step, idx) => {
-            const lit = idx <= activeStepIdx;
-            return (
-              <li
-                key={step.num}
-                className={`ss-timeline-row ss-reveal-item ${
-                  lit ? 'ss-timeline-row--active' : ''
-                }`}
-                style={{ transitionDelay: `${idx * 60}ms` }}
-              >
-                <div className={`ss-step-ring ${lit ? 'ss-step-ring--active' : ''}`}>
-                  <span>{step.num}</span>
-                </div>
-                <div className="ss-timeline-body">
-                  <h3 className="ss-step-title">{step.title}</h3>
-                  <ul className="ss-step-bullets">
-                    {step.bullets.map((line, i) => (
-                      <li key={i}>{line}</li>
-                    ))}
-                  </ul>
-                  {step.note && (
-                    <p className="ss-step-note">
-                      <strong>Lưu ý:</strong> {step.note}
-                    </p>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-
-        {tab === 'android' && (
-          <div className="ss-oem-drawer">
-            <button
-              type="button"
-              className="ss-oem-toggle"
-              aria-expanded={showOem}
-              onClick={() => setShowOem((v) => !v)}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                <GameIcon name="sparkle" size={16} />
-                <span>Thiết lập quan trọng theo từng hãng máy: OPPO, Xiaomi, Samsung, Vivo</span>
+        <div className="ss-porcelain-window">
+          <div className="ss-window-bar">
+            <div className="ss-window-bar-halftone" aria-hidden="true" />
+            <div className="ss-window-bar-left">
+              <img
+                src="./assets/game/icon_handbook.png"
+                alt=""
+                aria-hidden="true"
+                className="ss-window-bar-icon"
+              />
+              <span className="ss-window-bar-title">
+                Hướng dẫn sử dụng · {tab === 'windows' ? 'Windows PC (4 bước)' : 'Android Local ADB (5 bước)'}
               </span>
-              <span className={`ss-chevron ${showOem ? 'ss-chevron--open' : ''}`}>▼</span>
-            </button>
+            </div>
+            <img
+              src="./assets/game/window_controls_runic.png"
+              alt=""
+              aria-hidden="true"
+              className="ss-window-chrome-img"
+            />
+          </div>
 
-            <div
-              className={`ss-collapse ${showOem ? 'ss-collapse--open' : ''}`}
-              aria-hidden={!showOem}
-            >
-              <div className="ss-collapse-inner">
-                <div className="ss-oem-ledger" aria-label="Lưu ý theo dòng máy Android">
-                  {OEM_NOTES.map((item) => (
-                    <div key={item.oem} className="ss-oem-entry">
-                      <div className="ss-oem-name">{item.oem}</div>
-                      <p className="ss-oem-tip">{item.tip}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+          <div className="ss-guide-tabs-row">
+            <div className="ss-capsule-tabs" role="tablist" aria-label="Chọn nền tảng hướng dẫn">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'windows'}
+                className={`ss-capsule-tab ${tab === 'windows' ? 'ss-capsule-tab--active' : ''}`}
+                onClick={() => setTab('windows')}
+              >
+                <PlatformIcon platform="windows" size={16} />
+                <span>Windows PC (Yostar &amp; Steam)</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'android'}
+                className={`ss-capsule-tab ${tab === 'android' ? 'ss-capsule-tab--active' : ''}`}
+                onClick={() => {
+                  setTab('android');
+                  setOemOpen(true);
+                }}
+              >
+                <PlatformIcon platform="android" size={18} />
+                <span>Android (Wi-Fi Local ADB)</span>
+              </button>
+            </div>
+
+            <div className="ss-guide-helper-chip">
+              <img src="./assets/chars/tyrant-magnifier.png" alt="Ma Vương hướng dẫn" />
+              <span>Không can thiệp tệp thực thi (.exe / .dll / APK)</span>
             </div>
           </div>
-        )}
 
-        <div className="ss-star-ribbon ss-star-ribbon--wide">
-          <img
-            src="./assets/ui/star_cyan.png"
-            alt=""
-            aria-hidden="true"
-            className="ss-star-ribbon-badge"
-          />
-          <span>
-            Khi Stella Sora có bản cập nhật lớn từ Yostar / Steam, hãy mở Launcher bấm{' '}
-            <strong>Khôi phục gốc</strong> (hoặc mở qua lối tắt <strong>Chơi Stella VH</strong> để
-            ứng dụng tự nhắc nhở) trước khi cập nhật game.
-          </span>
+          {/* Stepper overview strip */}
+          <div className="ss-guide-stepper" aria-hidden="true">
+            {steps.map((s, idx) => (
+              <div key={s.num} style={{ display: 'contents' }}>
+                <div className="ss-stepper-node">
+                  <span className="ss-stepper-num">{idx + 1}</span>
+                  <span>{s.shortLabel}</span>
+                </div>
+                {idx < steps.length - 1 && <span className="ss-stepper-line" />}
+              </div>
+            ))}
+          </div>
+
+          <div className="ss-guide-table" role="tabpanel">
+            {steps.map((step) => (
+              <div key={step.num} className="ss-guide-row">
+                <span className="ss-guide-step-badge">{step.num}</span>
+                <div>
+                  <h3 className="ss-guide-step-title">{step.title}</h3>
+                  <ul className="ss-guide-bullets">
+                    {step.bullets.map((b, idx) => (
+                      <li key={idx}>{b}</li>
+                    ))}
+                  </ul>
+                  {step.note && <div className="ss-guide-note">{step.note}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* OEM Troubleshooting Accordion */}
+          <div className="ss-oem-box">
+            <button
+              type="button"
+              className="ss-oem-trigger"
+              aria-expanded={oemOpen}
+              onClick={() => setOemOpen((v) => !v)}
+            >
+              <span className="ss-oem-trigger-left">
+                <img src="./assets/game/icon_repair_navy.png" alt="" aria-hidden="true" />
+                <span>Thiết lập quan trọng theo từng hãng điện thoại: OPPO, Xiaomi, Samsung, Vivo</span>
+              </span>
+              <span>{oemOpen ? '▲' : '▼'}</span>
+            </button>
+
+            {oemOpen && (
+              <div className="ss-oem-grid">
+                {OEM_NOTES.map((item) => (
+                  <div key={item.brand} className="ss-oem-card">
+                    <h4 className="ss-oem-brand">{item.brand}</h4>
+                    <p className="ss-oem-steps">{item.steps}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>

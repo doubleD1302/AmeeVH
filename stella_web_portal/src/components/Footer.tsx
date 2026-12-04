@@ -1,5 +1,5 @@
-import { useRef, type MouseEvent } from 'react';
-import { smoothScrollToSection, useSectionParallax } from '../hooks/useMotion';
+import { type MouseEvent } from 'react';
+import { smoothScrollToSection } from '../hooks/useMotion';
 import { GITHUB_REPO_URL } from '../services/githubSync';
 import type { PortalReleaseData } from '../types/release';
 import { GameIcon } from './GameIcon';
@@ -11,9 +11,6 @@ interface FooterProps {
 }
 
 export function Footer({ data }: FooterProps) {
-  const footerRef = useRef<HTMLElement | null>(null);
-  useSectionParallax(footerRef);
-
   const jump = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     smoothScrollToSection(id);
@@ -23,25 +20,12 @@ export function Footer({ data }: FooterProps) {
   const adb = data?.android;
 
   return (
-    <footer ref={footerRef} className="ss-footer">
-      <div className="ss-footer-art" aria-hidden="true" />
-      <div className="ss-footer-veil" aria-hidden="true" />
-
-      <div className="ss-container ss-footer-shell">
-        <div className="ss-footer-ornament" aria-hidden="true">
-          <span className="ss-footer-ornament-line" />
-          <img
-            src="./assets/ui/star_cyan.png"
-            alt=""
-            className="ss-footer-ornament-star"
-          />
-          <span className="ss-footer-ornament-line ss-footer-ornament-line--right" />
-        </div>
-
+    <footer className="ss-footer">
+      <div className="ss-container">
         <div className="ss-footer-grid">
-          <div className="ss-footer-col">
+          <div>
             <img
-              src="./assets/brand/logo-stella-sora.webp"
+              src="./assets/brand/logo-white.webp"
               alt="Stella Sora"
               className="ss-footer-logo"
             />
@@ -49,141 +33,100 @@ export function Footer({ data }: FooterProps) {
               Dự án Việt hóa cộng đồng phi lợi nhuận dành cho người chơi Stella Sora (Global EN)
               trên Windows PC và điện thoại Android.
             </p>
-            <div className="ss-footer-ver-line">
-              <span className="ss-footer-ver-accent">
-                Phát hành {data?.displayVersion ? `v${data.displayVersion}` : '—'}
-              </span>
-              <span className="ss-ledger-dot" aria-hidden="true" />
-              <span>PC {win ? `v${win.version}` : '—'}</span>
-              <span className="ss-ledger-dot" aria-hidden="true" />
-              <span>Android {adb ? `v${adb.version}` : '—'}</span>
-            </div>
+            <img
+              src="./assets/game/runes_white.png"
+              alt=""
+              aria-hidden="true"
+              style={{ height: 14, width: 'auto', opacity: 0.7 }}
+            />
           </div>
 
-          <nav className="ss-footer-col" aria-label="Điều hướng chân trang">
+          <div>
             <h3 className="ss-footer-heading">Điều hướng</h3>
-            <ul className="ss-footer-list">
+            <ul className="ss-footer-links">
               <li>
-                <a href="#top" onClick={jump('top')} className="ss-footer-nav-link">
-                  <GameIcon name="home" size={14} className="ss-footer-link-icon" />
-                  <span>Đầu trang</span>
+                <a href="#top" onClick={jump('top')}>
+                  Tổng quan Lục địa Nova
                 </a>
               </li>
               <li>
-                <a href="#download" onClick={jump('download')} className="ss-footer-nav-link">
-                  <GameIcon name="download" size={14} className="ss-footer-link-icon" />
-                  <span>Tải bộ cài</span>
+                <a href="#download" onClick={jump('download')}>
+                  Tải bộ cài Windows &amp; Android
                 </a>
               </li>
               <li>
-                <a href="#guide" onClick={jump('guide')} className="ss-footer-nav-link">
-                  <GameIcon name="book" size={14} className="ss-footer-link-icon" />
-                  <span>Hướng dẫn cài đặt</span>
+                <a href="#guide" onClick={jump('guide')}>
+                  Cẩm nang cài đặt chi tiết
                 </a>
               </li>
               <li>
-                <a href="#changelog" onClick={jump('changelog')} className="ss-footer-nav-link">
-                  <GameIcon name="bell" size={14} className="ss-footer-link-icon" />
-                  <span>Bản tin cập nhật</span>
+                <a href="#changelog" onClick={jump('changelog')}>
+                  Bảng thông báo hệ thống
                 </a>
               </li>
               <li>
-                <a href="#faq" onClick={jump('faq')} className="ss-footer-nav-link">
-                  <GameIcon name="help" size={14} className="ss-footer-link-icon" />
-                  <span>Câu hỏi thường gặp</span>
-                </a>
-              </li>
-            </ul>
-          </nav>
-
-          <div className="ss-footer-col">
-            <h3 className="ss-footer-heading">Tải nhanh &amp; Kiểm chứng</h3>
-            <ul className="ss-footer-list">
-              <li>
-                <a
-                  href={win?.downloadUrl ?? '#download'}
-                  download={win?.fileName}
-                  className="ss-footer-nav-link"
-                >
-                  <PlatformIcon platform="windows" size={14} className="ss-footer-link-icon" />
-                  <span>Windows PC {win ? `(v${win.version})` : '(.exe)'}</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href={adb?.downloadUrl ?? '#download'}
-                  download={adb?.fileName}
-                  className="ss-footer-nav-link"
-                >
-                  <PlatformIcon platform="android" size={15} className="ss-footer-link-icon" />
-                  <span>Android APK {adb ? `(v${adb.version})` : '(.apk)'}</span>
-                </a>
-              </li>
-              <li>
-                <a href="#download" onClick={jump('download')} className="ss-footer-nav-link">
-                  <GameIcon name="shield" size={14} className="ss-footer-link-icon" />
-                  <span>Đối chiếu mã SHA-256</span>
+                <a href="#faq" onClick={jump('faq')}>
+                  Câu hỏi thường gặp
                 </a>
               </li>
             </ul>
           </div>
 
-          <div className="ss-footer-col">
+          <div>
+            <h3 className="ss-footer-heading">Tải nhanh &amp; Kiểm chứng</h3>
+            <ul className="ss-footer-links">
+              {win && (
+                <li>
+                  <a href={win.downloadUrl} download={win.fileName}>
+                    <PlatformIcon platform="windows" size={14} />
+                    <span>Windows PC (v{win.version})</span>
+                  </a>
+                </li>
+              )}
+              {adb && (
+                <li>
+                  <a href={adb.downloadUrl} download={adb.fileName}>
+                    <PlatformIcon platform="android" size={15} />
+                    <span>Android APK (v{adb.version})</span>
+                  </a>
+                </li>
+              )}
+              <li>
+                <a href="#download" onClick={jump('download')}>
+                  <GameIcon name="shield" size={15} />
+                  <span>Đối chiếu mã băm SHA-256</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
             <h3 className="ss-footer-heading">Đội ngũ &amp; Cộng đồng</h3>
-            <ul className="ss-footer-list">
+            <ul className="ss-footer-links">
               <li>
                 <a
                   href="https://www.facebook.com/datnguyen.kei"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ss-footer-nav-link"
                 >
-                  <SocialIcon brand="facebook" size={14} className="ss-footer-link-icon" />
-                  <span>Tác giả dự án</span>
+                  <SocialIcon brand="facebook" size={15} />
+                  <span>Tác giả dự án (DoubleD1302)</span>
                 </a>
               </li>
               <li>
                 <a
-                  href="https://www.facebook.com/DarciaLoyalServant/"
+                  href="https://discord.gg/stellasoravn"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ss-footer-nav-link"
                 >
-                  <SocialIcon brand="editor" size={14} className="ss-footer-link-icon" />
-                  <span>Biên tập &amp; hiệu đính</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.facebook.com/profile.php?id=61594070187511"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ss-footer-nav-link"
-                >
-                  <SocialIcon brand="moderator" size={14} className="ss-footer-link-icon" />
-                  <span>Moderator</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://discord.gg/a7t5tEasu"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ss-footer-nav-link"
-                >
-                  <SocialIcon brand="discord" size={14} className="ss-footer-link-icon" />
+                  <SocialIcon brand="discord" size={15} />
                   <span>Discord cộng đồng</span>
                 </a>
               </li>
               <li>
-                <a
-                  href={GITHUB_REPO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ss-footer-nav-link"
-                >
-                  <SocialIcon brand="github" size={14} className="ss-footer-link-icon" />
-                  <span>Kho mã nguồn AmeeVH</span>
+                <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">
+                  <SocialIcon brand="github" size={15} />
+                  <span>Kho phát hành AmeeVH</span>
                 </a>
               </li>
             </ul>
@@ -191,17 +134,17 @@ export function Footer({ data }: FooterProps) {
         </div>
 
         <div className="ss-footer-bottom">
-          <p className="ss-footer-disclaimer">
-            © 2026 Dự án Việt Hóa Stella Sora (AmeeVH) · Phi lợi nhuận, không trực thuộc Yostar
-            Games. Bản quyền hình ảnh, âm nhạc &amp; nội dung gốc thuộc về ©Yostar Games &amp;
-            Developers.
-          </p>
-          <a href="#top" onClick={jump('top')} className="ss-footer-top-btn">
-            <span>Về đầu trang</span>
-            <span className="ss-footer-top-arrow" aria-hidden="true">
-              ↑
-            </span>
-          </a>
+          <span>
+            © 2026 Dự án Việt Hóa Stella Sora (AmeeVH) · Phi thương mại, không trực thuộc Yostar Games.
+            Hình ảnh, âm nhạc và tài nguyên gốc thuộc bản quyền ©Yostar Games.
+          </span>
+          <button
+            type="button"
+            className="ss-top-btn"
+            onClick={() => smoothScrollToSection('top')}
+          >
+            <span>VỀ ĐẦU TRANG ↑</span>
+          </button>
         </div>
       </div>
     </footer>

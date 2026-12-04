@@ -1,21 +1,16 @@
 import { smoothScrollToSection } from '../hooks/useMotion';
-import { GameIcon, type GameIconName } from './GameIcon';
 
 interface MobileBottomNavProps {
   activeSection: string;
 }
 
-const MOBILE_NAV_ITEMS: ReadonlyArray<{
-  id: string;
-  label: string;
-  icon: GameIconName;
-}> = [
-  { id: 'top', label: 'Đầu trang', icon: 'home' },
-  { id: 'download', label: 'Tải về', icon: 'download' },
-  { id: 'guide', label: 'Hướng dẫn', icon: 'book' },
-  { id: 'changelog', label: 'Bản tin', icon: 'bell' },
-  { id: 'faq', label: 'Hỏi đáp', icon: 'help' },
-];
+const MOBILE_NAV_ITEMS = [
+  { id: 'top', label: 'Tổng quan', sprite: './assets/game/icon_home.png' },
+  { id: 'download', label: 'Tải về', sprite: './assets/game/icon_download.png' },
+  { id: 'guide', label: 'Cẩm nang', sprite: './assets/game/icon_handbook.png' },
+  { id: 'changelog', label: 'Thông báo', sprite: './assets/game/icon_notice.png' },
+  { id: 'faq', label: 'Hỏi đáp', sprite: './assets/game/icon_help.png' },
+] as const;
 
 export function MobileBottomNav({ activeSection }: MobileBottomNavProps) {
   return (
@@ -35,7 +30,12 @@ export function MobileBottomNav({ activeSection }: MobileBottomNavProps) {
               aria-current={isActive ? 'location' : undefined}
               onClick={() => smoothScrollToSection(item.id)}
             >
-              <GameIcon name={item.icon} size={18} />
+              <img
+                src={item.sprite}
+                alt=""
+                aria-hidden="true"
+                className="ss-mobile-tab-sprite"
+              />
               <span className="ss-mobile-tab-label">{item.label}</span>
             </button>
           );

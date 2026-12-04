@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  smoothScrollToSection,
   useCountUp,
   usePrefersReducedMotion,
   useSectionParallax,
@@ -18,6 +19,8 @@ interface HeroSectionProps {
   visitorPlatform: 'windows' | 'android' | 'other';
   revealed: boolean;
 }
+
+type HeroSceneMode = 'plaza' | 'camper' | 'monolith';
 
 function splitDateParts(iso: string | null | undefined): { date: string; time: string } {
   if (!iso) return { date: '—', time: '' };
@@ -44,6 +47,8 @@ export function HeroSection({
   const reducedMotion = usePrefersReducedMotion();
   useSectionParallax(heroRef);
 
+  const [scene, setScene] = useState<HeroSceneMode>('plaza');
+
   const data = syncState.data;
   const win = data?.windows;
   const adb = data?.android;
@@ -57,98 +62,55 @@ export function HeroSection({
 
   const updated = splitDateParts(data?.lastUpdatedAt);
   const checked = splitDateParts(syncState.lastCheckedAt);
+  const latestNotices = (data?.announcements ?? []).slice(0, 3);
 
-  // Smooth desktop mouse-driven 2.5D depth parallax across Star Tower hero layers
+  // Subtle 2.5D pointer parallax on desktop
   useEffect(() => {
     if (reducedMotion) return;
     const el = heroRef.current;
     if (!el) return;
 
-    let rafId = 0;
     let targetX = 0;
     let targetY = 0;
-    let currentX = 0;
-    let currentY = 0;
+    let curX = 0;
+    let curY = 0;
+    let raf = 0;
 
-    const animate = () => {
-      currentX += (targetX - currentX) * 0.08;
-      currentY += (targetY - currentY) * 0.08;
-      el.style.setProperty('--hero-px', currentX.toFixed(3));
-      el.style.setProperty('--hero-py', currentY.toFixed(3));
-
-      if (Math.abs(targetX - currentX) > 0.002 || Math.abs(targetY - currentY) > 0.002) {
-        rafId = window.requestAnimationFrame(animate);
+    const tick = () => {
+      curX += (targetX - curX) * 0.1;
+      curY += (targetY - curY) * 0.1;
+      el.style.setProperty('--mx', curX.toFixed(4));
+      el.style.setProperty('--my', curY.toFixed(4));
+      if (Math.abs(targetX - curX) > 0.001 || Math.abs(targetY - curY) > 0.001) {
+        raf = window.requestAnimationFrame(tick);
       } else {
-        rafId = 0;
+        raf = 0;
       }
     };
 
-    const schedule = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(animate);
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
+    const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       const rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      if (!rect.width || !rect.height) return;
       targetX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       targetY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-      schedule();
+      if (!raf) raf = window.requestAnimationFrame(tick);
     };
 
-    const onPointerLeave = () => {
+    const onLeave = () => {
       targetX = 0;
       targetY = 0;
-      schedule();
+      if (!raf) raf = window.requestAnimationFrame(tick);
     };
 
-    el.addEventListener('pointermove', onPointerMove, { passive: true });
-    el.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    el.addEventListener('pointermove', onMove, { passive: true });
+    el.addEventListener('pointerleave', onLeave, { passive: true });
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      el.removeEventListener('pointermove', onPointerMove);
-      el.removeEventListener('pointerleave', onPointerLeave);
+      if (raf) window.cancelAnimationFrame(raf);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerleave', onLeave);
     };
   }, [reducedMotion]);
-
-  const statusHeadline =
-    syncState.source === 'live'
-      ? 'Trực tiếp GitHub'
-      : syncState.source === 'cached'
-        ? 'Bản lưu gần đây'
-        : 'Bản lưu sẵn';
-
-  const primaryPlatform = isAndroidVisitor
-    ? {
-        os: 'android' as const,
-        label: 'Tải cho Android',
-        href: adb?.downloadUrl ?? '#download',
-        fileName: adb?.fileName,
-        sub: adb ? `v${adb.version} · ${formatBytes(adb.size)}` : 'Đang kiểm tra…',
-      }
-    : {
-        os: 'windows' as const,
-        label: 'Tải cho Windows',
-        href: win?.downloadUrl ?? '#download',
-        fileName: win?.fileName,
-        sub: win ? `v${win.version} · ${formatBytes(win.size)}` : 'Đang kiểm tra…',
-      };
-
-  const secondaryPlatform = isAndroidVisitor
-    ? {
-        os: 'windows' as const,
-        label: 'Tải cho Windows',
-        href: win?.downloadUrl ?? '#download',
-        fileName: win?.fileName,
-        sub: win ? `v${win.version} · ${formatBytes(win.size)}` : 'Đang kiểm tra…',
-      }
-    : {
-        os: 'android' as const,
-        label: 'Tải cho Android',
-        href: adb?.downloadUrl ?? '#download',
-        fileName: adb?.fileName,
-        sub: adb ? `v${adb.version} · ${formatBytes(adb.size)}` : 'Đang kiểm tra…',
-      };
 
   return (
     <section
@@ -156,214 +118,267 @@ export function HeroSection({
       ref={heroRef}
       className={`ss-hero ${revealed ? 'ss-hero--revealed' : ''}`}
     >
+      {/* Authentic In-Game 2.4K Login Plaza Video & Switchable Nova Key-Art */}
       <div className="ss-hero-backdrop" aria-hidden="true">
-        <div className="ss-hero-art-layer">
-          <img
-            src="./assets/art/hero-keyart.webp"
-            alt=""
-            className="ss-hero-img ss-hero-img--desktop"
+        {scene === 'plaza' && !reducedMotion ? (
+          <video
+            className="ss-hero-video"
+            src="./assets/video/login-plaza-2k.mp4"
+            poster="./assets/art/hero-monolith-sky.webp"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
           />
+        ) : (
           <img
-            src="./assets/art/hero-portrait.webp"
+            src={
+              scene === 'camper'
+                ? './assets/art/hero-camper-sunny.webp'
+                : './assets/art/hero-monolith-sky.webp'
+            }
             alt=""
-            className="ss-hero-img ss-hero-img--mobile"
+            className="ss-hero-bg-img ss-hero-bg-img--desktop"
           />
-        </div>
-        <div className="ss-hero-scrim" />
-        <div className="ss-hero-starlight-glow" />
+        )}
 
-        {/* Celestial Astrolabe Orbit SVG & Trekker Guild Emblem */}
-        <svg viewBox="0 0 500 500" className="ss-hero-orbit-ring">
-          <circle
-            cx="250"
-            cy="250"
-            r="224"
-            stroke="rgba(103, 232, 249, 0.42)"
-            strokeWidth="1.5"
-            fill="none"
-            strokeDasharray="10 8"
-          />
-          <circle
-            cx="250"
-            cy="250"
-            r="176"
-            stroke="rgba(255, 255, 255, 0.24)"
-            strokeWidth="1"
-            fill="none"
-          />
-          <circle
-            cx="250"
-            cy="250"
-            r="132"
-            stroke="rgba(251, 191, 36, 0.36)"
-            strokeWidth="1.4"
-            fill="none"
-            strokeDasharray="18 10"
-          />
-        </svg>
-        <img src="./assets/ui/emblem_guild.png" alt="" className="ss-hero-emblem" />
+        <img
+          src="./assets/art/hero-mobile-sky.webp"
+          alt=""
+          className="ss-hero-bg-img ss-hero-bg-img--mobile"
+        />
+
+        <div className="ss-hero-scrim" />
+        <div className="ss-hero-staff-deco" />
       </div>
 
-      <div className="ss-container ss-hero-content">
-        <div className="ss-hero-copy">
-          <div className="ss-hero-kicker ss-enter ss-enter--1">
-            <img src="./assets/ui/star_gold.png" alt="" className="ss-hero-kicker-star" />
-            <span>Dự án cộng đồng phi lợi nhuận · Hỗ trợ Global EN (Yostar &amp; Steam)</span>
+      <div className="ss-container ss-hero-shell">
+        {/* Left Column: Stella Sora + Viet Hoa Lockup & Authentic Faceted Game CTAs */}
+        <div className="ss-hero-left">
+          <div className="ss-hero-kicker">
+            <img src="./assets/game/star_gold.png" alt="" aria-hidden="true" />
+            <span>Bản Việt hóa miễn phí · Không thương mại · Hỗ trợ Yostar &amp; Steam</span>
           </div>
 
-          <h1 className="ss-hero-lockup ss-enter ss-enter--1">
-            <span className="ss-sr-only">Stella Sora Việt Hóa</span>
+          <div className="ss-hero-lockup">
             <img
-              src="./assets/brand/logo-stella-sora.webp"
+              src="./assets/brand/logo-white.webp"
               alt="Stella Sora"
-              className="ss-hero-logo-img"
+              className="ss-hero-logo-main"
             />
             <img
               src="./assets/brand/viet-hoa-wordmark.webp"
               alt="Việt Hóa"
-              className="ss-hero-vh-img"
+              className="ss-hero-logo-vh"
             />
-          </h1>
-
-          <p className="ss-hero-lead ss-enter ss-enter--2">
-            Trải nghiệm trọn vẹn hành trình chinh phục Cự Tháp Tinh Tú bằng Tiếng Việt văn phong
-            Light Novel cùng hàng trăm ảnh giao diện Việt hóa. Bộ cài tự cập nhật trực tiếp trên cả{' '}
-            <strong>Windows PC</strong> và <strong>Android</strong>.
-          </p>
-
-          <div className="ss-hero-actions ss-enter ss-enter--3">
-            <a
-              href={primaryPlatform.href}
-              className="ss-cta-btn ss-cta-btn--cyan ss-btn-shimmer"
-              download={primaryPlatform.fileName}
-            >
-              <PlatformIcon
-                platform={primaryPlatform.os}
-                size={primaryPlatform.os === 'android' ? 22 : 20}
-              />
-              <span className="ss-btn-meta">
-                <span className="ss-btn-title">{primaryPlatform.label}</span>
-                <span className="ss-btn-sub">{primaryPlatform.sub}</span>
-              </span>
-              <span className="ss-cta-star-accent" aria-hidden="true" />
-            </a>
-
-            <a
-              href={secondaryPlatform.href}
-              className="ss-cta-btn ss-cta-btn--porcelain"
-              download={secondaryPlatform.fileName}
-            >
-              <PlatformIcon
-                platform={secondaryPlatform.os}
-                size={secondaryPlatform.os === 'android' ? 22 : 19}
-              />
-              <span className="ss-btn-meta">
-                <span className="ss-btn-title">{secondaryPlatform.label}</span>
-                <span className="ss-btn-sub">{secondaryPlatform.sub}</span>
-              </span>
-            </a>
           </div>
 
-          <div className="ss-star-ribbon ss-enter ss-enter--4">
+          <div className="ss-hero-runic-line" aria-hidden="true">
             <img
-              src="./assets/brand/shortcut-vh.png"
+              src="./assets/game/runes_white.png"
               alt=""
-              aria-hidden="true"
-              className="ss-star-ribbon-badge"
+              className="ss-hero-runes-img"
             />
+          </div>
+
+          <p className="ss-hero-lead">
+            Đồng hành cùng các <strong>Lữ Khách (Trekkers)</strong> khám phá Lục địa Nova và Cự Tháp Tinh Tú
+            trọn vẹn bằng Tiếng Việt văn phong Light Novel, phông chữ <strong>MiSans</strong> chuẩn trong game
+            cùng hơn <strong>749 ảnh giao diện</strong> đã Việt hóa.
+          </p>
+
+          <div className="ss-hero-actions">
+            {win && (
+              <a
+                href={win.downloadUrl}
+                download={win.fileName}
+                className={`ss-game-cta ${
+                  isAndroidVisitor ? 'ss-game-cta--porcelain' : 'ss-game-cta--turquoise'
+                }`}
+              >
+                <span className="ss-game-cta-icon">
+                  <PlatformIcon platform="windows" size={20} />
+                </span>
+                <span className="ss-game-cta-copy">
+                  <span className="ss-game-cta-main">Tải cho Windows PC</span>
+                  <span className="ss-game-cta-sub">
+                    v{win.version} · {formatBytes(win.size)} · Yostar / Steam
+                  </span>
+                </span>
+                <img
+                  src="./assets/game/star_gold_sm.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="ss-game-cta-star"
+                />
+              </a>
+            )}
+
+            {adb && (
+              <a
+                href={adb.downloadUrl}
+                download={adb.fileName}
+                className={`ss-game-cta ${
+                  isAndroidVisitor ? 'ss-game-cta--turquoise' : 'ss-game-cta--porcelain'
+                }`}
+              >
+                <span className="ss-game-cta-icon">
+                  <PlatformIcon platform="android" size={22} />
+                </span>
+                <span className="ss-game-cta-copy">
+                  <span className="ss-game-cta-main">Tải cho Android</span>
+                  <span className="ss-game-cta-sub">
+                    v{adb.version} · {formatBytes(adb.size)} · Local ADB
+                  </span>
+                </span>
+              </a>
+            )}
+          </div>
+
+          <div className="ss-shortcut-banner">
+            <img src="./assets/brand/shortcut-vh.png" alt="Lối tắt Chơi Stella VH" />
             <span>
-              Đi kèm lối tắt bảo vệ <strong>Chơi Stella VH</strong> kiểm tra cập nhật Yostar trước
-              khi mở game &amp; tự tắt Gỡ lỗi không dây trên Android.
+              Tự động tạo lối tắt bảo vệ <strong>Chơi Stella VH</strong> kiểm tra cập nhật máy chủ Yostar trước khi mở game
+              và tự tắt <strong>Gỡ lỗi không dây</strong> sau khi cài trên Android.
             </span>
           </div>
         </div>
+
+        {/* Right Column: Backdrop Switcher + In-Game Latest Notices Panel (matches Launcher v2 Overview) */}
+        <div className="ss-hero-right">
+          <div className="ss-scene-switcher" role="group" aria-label="Đổi cảnh nền Lục địa Nova">
+            <button
+              type="button"
+              className={`ss-scene-pill ${scene === 'plaza' ? 'ss-scene-pill--active' : ''}`}
+              onClick={() => setScene('plaza')}
+            >
+              Sảnh Nova (Động 2.4K)
+            </button>
+            <button
+              type="button"
+              className={`ss-scene-pill ${scene === 'camper' ? 'ss-scene-pill--active' : ''}`}
+              onClick={() => setScene('camper')}
+            >
+              Xe Van Lữ Hành
+            </button>
+            <button
+              type="button"
+              className={`ss-scene-pill ${scene === 'monolith' ? 'ss-scene-pill--active' : ''}`}
+              onClick={() => setScene('monolith')}
+            >
+              Cự Tháp Tinh Tú
+            </button>
+          </div>
+
+          <aside className="ss-overview-dock" aria-label="Thông báo mới từ dự án">
+            <div className="ss-overview-dock-head">
+              <h2 className="ss-overview-dock-title">
+                <img src="./assets/game/icon_notice.png" alt="" aria-hidden="true" />
+                <span>Thông báo mới</span>
+              </h2>
+              <button
+                type="button"
+                className="ss-overview-dock-more"
+                onClick={() => smoothScrollToSection('changelog')}
+              >
+                <span>Tất cả</span>
+                <img src="./assets/game/icon_next.png" alt="" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="ss-luminous-line" aria-hidden="true">
+              <img src="./assets/game/divider_luminous.png" alt="" />
+            </div>
+
+            <div className="ss-mini-notices">
+              {latestNotices.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="ss-mini-notice-row"
+                  onClick={() => smoothScrollToSection('changelog')}
+                >
+                  {idx === 0 ? (
+                    <img
+                      src="./assets/game/badge_moi_vi.png"
+                      alt="MỚI!!"
+                      className="ss-badge-moi"
+                    />
+                  ) : (
+                    <span className="ss-mini-dot" aria-hidden="true" />
+                  )}
+                  <span className="ss-mini-notice-title">{item.title}</span>
+                  <span className="ss-mini-notice-date">{item.date}</span>
+                </button>
+              ))}
+            </div>
+          </aside>
+        </div>
       </div>
 
-      {/* Open Architectural Telemetry Ledger + Music Disc Harmonic Wave */}
-      <div className="ss-container">
-        <div
-          className="ss-ledger ss-enter ss-enter--5"
-          role="region"
-          aria-label="Thông số phiên bản hiện tại"
-        >
+      {/* Crisp Porcelain Telemetry Ledger Strip */}
+      <div className="ss-container ss-ledger-wrap">
+        <div className="ss-ledger-card">
+          <div className="ss-ledger-top-accent" aria-hidden="true" />
           <div className="ss-ledger-grid">
             <div className="ss-ledger-cell">
-              <div className="ss-ledger-top">
-                <span className="ss-ledger-index">01</span>
-                <span className="ss-ledger-label">Phiên bản phát hành</span>
-              </div>
-              <div className="ss-ledger-value ss-ledger-value--accent">
-                {data?.displayVersion ? `v${data.displayVersion}` : '—'}
-              </div>
-              <div className="ss-ledger-meta">
-                <span>PC v{win?.version ?? '—'}</span>
-                <span className="ss-ledger-dot" aria-hidden="true" />
-                <span>Android v{adb?.version ?? '—'}</span>
-                <span className="ss-ledger-dot" aria-hidden="true" />
-                <span>Game {stats.clientGameVersion}</span>
-              </div>
+              <span className="ss-ledger-kicker">
+                <span className="ss-ledger-idx">01</span>
+                <span>Phiên bản phát hành</span>
+              </span>
+              <span className="ss-ledger-val ss-ledger-val--cyan">
+                v{data?.displayVersion || '2.1.10'}
+              </span>
+              <span className="ss-ledger-sub">
+                PC v{win?.version || '2.1.10'} · Android v{adb?.version || '2.1.10'} · Game {stats.clientGameVersion}
+              </span>
             </div>
 
             <div className="ss-ledger-cell">
-              <div className="ss-ledger-top">
-                <span className="ss-ledger-index">02</span>
-                <span className="ss-ledger-label">Cập nhật gần nhất</span>
-              </div>
-              <div className="ss-ledger-value">
-                <span>{updated.date}</span>
-                {updated.time && <span className="ss-ledger-time">{updated.time}</span>}
-              </div>
-              <div className="ss-ledger-meta">Đồng bộ tự động từ kho phát hành AmeeVH</div>
+              <span className="ss-ledger-kicker">
+                <span className="ss-ledger-idx">02</span>
+                <span>Cập nhật gần nhất</span>
+              </span>
+              <span className="ss-ledger-val">{updated.date}</span>
+              <span className="ss-ledger-sub">
+                Lúc {updated.time || '—'} · Tự cập nhật trực tiếp trong app
+              </span>
             </div>
 
             <div className="ss-ledger-cell">
-              <div className="ss-ledger-top">
-                <span className="ss-ledger-index">03</span>
-                <span className="ss-ledger-label">Quy mô bản địa hóa</span>
+              <span className="ss-ledger-kicker">
+                <span className="ss-ledger-idx">03</span>
+                <span>Quy mô bản địa hóa</span>
+              </span>
+              <span className="ss-ledger-val">
+                {formatViNumber(animatedTotalLines || totalLines)} chuỗi
+              </span>
+              <div className="ss-ratio-bar" aria-hidden="true">
+                <div className="ss-ratio-bar-data" style={{ width: `${tableRatio}%` }} />
+                <div className="ss-ratio-bar-story" style={{ width: `${100 - tableRatio}%` }} />
               </div>
-              <div className="ss-ledger-value">
-                {totalLines > 0 ? `${formatViNumber(animatedTotalLines)} chuỗi` : '—'}
-              </div>
-              <div className="ss-ledger-bar" aria-hidden="true">
-                <span className="ss-ledger-bar-table" style={{ width: `${tableRatio}%` }} />
-                <span
-                  className="ss-ledger-bar-story"
-                  style={{ width: `${100 - tableRatio}%` }}
-                />
-              </div>
-              <div className="ss-ledger-meta">
-                <span>{formatViNumber(stats.tableStrings)} dữ liệu</span>
-                <span className="ss-ledger-dot" aria-hidden="true" />
-                <span>{formatViNumber(stats.storyDialogues)} thoại</span>
-                <span className="ss-ledger-dot" aria-hidden="true" />
-                <span>{formatViNumber(stats.texturesPatched)} ảnh UI</span>
-              </div>
+              <span className="ss-ledger-sub">
+                {formatViNumber(stats.tableStrings)} dữ liệu · {formatViNumber(stats.storyDialogues)} thoại · {formatViNumber(stats.texturesPatched)} ảnh UI
+              </span>
             </div>
 
             <div className="ss-ledger-cell">
-              <div className="ss-ledger-top">
-                <span className="ss-ledger-index">04</span>
-                <span className="ss-ledger-label">Kênh máy chủ</span>
-              </div>
-              <div className="ss-ledger-value">
-                <span
-                  className={`ss-hud-beacon ${
-                    syncState.source === 'live' ? 'ss-hud-beacon--live' : 'ss-hud-beacon--muted'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>{statusHeadline}</span>
-              </div>
-              <div className="ss-ledger-meta">
-                GitHub Releases{checked.time ? ` · kiểm tra ${checked.time}` : ''}
-              </div>
+              <span className="ss-ledger-kicker">
+                <span className="ss-ledger-idx">04</span>
+                <span>Kênh máy chủ</span>
+              </span>
+              <span className="ss-ledger-val">
+                {syncState.source === 'live' ? 'Trực tiếp GitHub' : 'Bản chụp sẵn sàng'}
+              </span>
+              <span className="ss-ledger-sub">
+                Kho AmeeVH · Kiểm tra lúc {checked.time || 'vừa xong'}
+              </span>
             </div>
-          </div>
-
-          <div className="ss-ledger-wave-bar" aria-hidden="true">
-            <StarWaveCanvas active={revealed} />
           </div>
         </div>
+
+        <StarWaveCanvas />
       </div>
     </section>
   );
