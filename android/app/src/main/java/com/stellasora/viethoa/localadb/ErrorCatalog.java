@@ -210,9 +210,15 @@ final class ErrorCatalog {
 
   add("E-DL-TIMEOUT", "Tải tệp quá lâu so với thời hạn",
     "Tốc độ mạng quá chậm khiến lượt tải vượt thời gian cho phép. Phần tệp đã tải hợp lệ vẫn được lưu tạm để tải tiếp.",
-    "error", true, qa("probe_network", "install_patch"),
-    "Bấm cài lại để tiếp tục tải phần còn lại.",
-    "Đổi sang mạng nhanh/ổn định hơn và giữ màn hình sáng trong lúc tải.");
+    "error", true, qa("probe_network", "preload_payload", "install_patch"),
+    "Bấm Tải sẵn / thử lại — ứng dụng sẽ tự nối tiếp phần đang dở (HTTP Range).",
+    "Nếu Wi-Fi yếu, vào Cài đặt → Mạng tải tài nguyên chọn \"Linh hoạt\" hoặc \"Ưu tiên 4G/5G\" để tải bằng 4G/5G trước, rồi chỉ bật Wi-Fi lúc cài vào game.");
+
+  add("E-DL-WIFI-ONLY", "Đang bật chế độ Chỉ tải qua Wi-Fi",
+    "Cài đặt Mạng tải tài nguyên hiện đang giới hạn chỉ tải khi kết nối Wi-Fi, trong khi điện thoại đang dùng mạng di động (4G/5G).",
+    "warning", false, qa("open_wifi", "preload_payload"),
+    "Bật Wi-Fi rồi thử tải lại.",
+    "Hoặc vào Cài đặt → Mạng tải tài nguyên chọn \"Linh hoạt (Wi-Fi / 4G·5G)\" hoặc \"Ưu tiên 4G/5G\" để tải ngay bằng mạng di động.");
 
   add("E-DL-PARAM", "Thông tin tải không hợp lệ",
     "Bảng kê chứa địa chỉ tải hoặc kích thước tệp không hợp lệ.",
@@ -245,10 +251,10 @@ final class ErrorCatalog {
     "Quay lại ứng dụng và bật \"Gỡ lỗi không dây\" trong Tuỳ chọn nhà phát triển.");
 
   add("E-ADB-NO-WIFI", "Cần bật Wi-Fi để dùng Gỡ lỗi không dây",
-    "Tính năng Gỡ lỗi không dây (Wireless Debugging) của Android bắt buộc điện thoại phải đang kết nối Wi-Fi (không hoạt động khi chỉ bật 4G/5G).",
-    "warning", false, qa("open_wifi", "open_wireless"),
-    "Bấm \"Mở cài đặt Wi-Fi\" và kết nối vào một mạng Wi-Fi bất kỳ (hoặc phát Wi-Fi từ thiết bị khác).",
-    "Sau khi Wi-Fi đã kết nối, bật lại Gỡ lỗi không dây rồi bấm Kết nối nhanh Local ADB.");
+    "Tính năng Gỡ lỗi không dây (Wireless Debugging) của Android chỉ chạy khi máy kết nối Wi-Fi. Bạn vẫn có thể tải sẵn gói Việt hoá bằng 4G/5G trước, sau đó chỉ bật Wi-Fi ở bước cài vào game.",
+    "warning", false, qa("preload_payload", "open_wifi", "open_wireless"),
+    "Nếu Wi-Fi yếu hoặc đang ở ngoài: bấm \"Tải sẵn (4G/5G)\" để tải toàn bộ gói vào máy trước.",
+    "Khi muốn cài vào game hoặc Tạm gỡ VH: bật Wi-Fi, bật Gỡ lỗi không dây rồi bấm Kết nối nhanh Local ADB.");
 
   add("E-ADB-NOT-CONNECTED", "Chưa kết nối Local ADB",
     "Ứng dụng chưa kết nối được Local ADB tới chính điện thoại này nên chưa thể đọc phiên bản game hay cài bản dịch.",
@@ -363,13 +369,13 @@ final class ErrorCatalog {
     "Kiểm tra Local ADB vẫn đang kết nối rồi thử lại.", SEND);
 
   add("E-GAME-RUNNING", "Stella Sora đang chạy",
-    "Không thể cài hoặc khôi phục bản dịch khi game đang mở vì tệp game sẽ bị xung đột hoặc ghi đè sai.",
+    "Không thể cài Việt hoá hoặc Tạm gỡ VH khi game đang mở vì tệp game sẽ bị xung đột hoặc ghi đè sai.",
     "warning", false, qa("detect_game"),
     "Thoát hẳn Stella Sora và vuốt tắt game khỏi màn hình đa nhiệm (Ứng dụng gần đây).",
     "Quay lại launcher và bấm thao tác lại.");
 
   add("E-VER-CHANGED", "Game đã cập nhật kể từ lần cài trước",
-    "Phiên bản game/tài nguyên trên máy hiện đã mới hơn lúc cài trước đó nên bản sao lưu cũ không thể dùng để khôi phục (sẽ làm lệch dữ liệu bản game mới).",
+    "Phiên bản game/tài nguyên trên máy hiện đã mới hơn lúc cài trước đó nên bản sao lưu cũ không thể dùng để Tạm gỡ VH (sẽ làm lệch dữ liệu bản game mới).",
     "warning", false, qa("sync_github", "install_patch"),
     "Bấm \"Đồng bộ lại GitHub\" rồi chọn \"Cập nhật Việt hoá\" để cài bản dịch mới khớp phiên bản game hiện tại.");
 
@@ -433,7 +439,7 @@ final class ErrorCatalog {
     "Chưa xoá dữ liệu ứng dụng trước khi gửi báo lỗi.");
 
   add("E-RECOVERY-REQUIRED", "Có thao tác cài đặt trước đó bị ngắt giữa chừng",
-    "Lần cài/khôi phục trước bị dừng đột ngột (tắt máy, mất kết nối ADB, hết pin…). Cần phục hồi về trạng thái sạch trước khi cài tiếp để game không bị lỗi.",
+    "Lần cài / Tạm gỡ VH trước bị dừng đột ngột (tắt máy, mất kết nối ADB, hết pin…). Cần phục hồi về trạng thái sạch trước khi cài tiếp để game không bị lỗi.",
     "warning", false, qa("recover", "auto_connect"),
     "Đảm bảo Local ADB đang kết nối và Stella Sora đã thoát hẳn.",
     "Bấm \"Phục hồi thao tác ngay\" và chờ hoàn tất, sau đó có thể cài lại bình thường.");
@@ -444,7 +450,7 @@ final class ErrorCatalog {
     "Bạn có thể tiếp tục sử dụng launcher bình thường.");
 
   add("E-NO-RECEIPT", "Chưa cài Việt hoá bằng ứng dụng này",
-    "Chức năng Kiểm tra tệp và Khôi phục cần biên bản/sao lưu do chính launcher này tạo ra khi cài. Đây không phải lỗi hỏng game.",
+    "Chức năng Kiểm tra tệp và Tạm gỡ VH cần biên bản/sao lưu do chính launcher này tạo ra khi cài. Đây không phải lỗi hỏng game.",
     "info", false, qa("install_patch"),
     "Bấm \"Cài / Cập nhật Việt hoá\" để cài bản dịch.",
     "Nếu trước đây bạn cài thủ công bằng công cụ khác, hãy cài lại 1 lần qua launcher này.");
@@ -580,6 +586,7 @@ final class ErrorCatalog {
   {"E-ZIP-CORRUPT", "giải nén AssetBundles", "tệp ZIP bị lỗi", "ZipException", "invalid entry crc"},
   {"E-STORAGE", "Không đủ bộ nhớ", "Không đủ dung lượng", "Bộ nhớ vùng game", "No space left", "ENOSPC"},
   {"E-STORAGE-ACCESS", "Chưa truy cập được bộ nhớ ngoài", "Không tạo được vùng", "Không tạo được thư mục trạng thái", "Không tạo được thư mục đệm", "Vùng lưu vượt phạm vi", "Không xoá được tệp cũ", "Chưa chuyển được tệp tải", "Không thể lưu tệp bản gốc sau khi dựng", "Không lưu được tệp tải về vào bộ nhớ đệm"},
+  {"E-DL-WIFI-ONLY", "Chỉ tải qua Wi-Fi", "chỉ tải khi kết nối Wi-Fi"},
   {"E-DL-TIMEOUT", "Tải quá thời hạn", "Metadata quá lớn hoặc quá thời hạn"},
   {"E-TIMEOUT", "Thao tác vượt thời hạn", "quá thời hạn", "vượt thời hạn"},
   {"E-DL-RESPONSE", "Nguồn tải cần là HTTPS", "Máy chủ không có đích chuyển hướng", "chuyển hướng quá nhiều"},
@@ -735,9 +742,11 @@ final class ErrorCatalog {
    case "autoConnect": return "Kết nối nhanh Local ADB";
    case "detect": return "Tìm và kiểm tra game";
    case "install": return "Cài / Cập nhật Việt hoá";
+   case "preloadPayload": return "Tải sẵn gói Việt hoá (Wi-Fi / 4G·5G)";
+   case "setDownloadNetwork": return "Lưu chế độ mạng tải tài nguyên";
    case "verify": return "Kiểm tra tệp đã cài";
-   case "restore": return "Khôi phục bản trước cài";
-   case "guardRestore": return "Đóng game & Khôi phục dữ liệu gốc";
+   case "restore": return "Tạm gỡ VH";
+   case "guardRestore": return "Đóng game & Tạm gỡ VH";
    case "checkOfficialUpdate": return "Kiểm tra máy chủ cập nhật Yostar";
    case "recover": return "Phục hồi thao tác bị ngắt";
    case "checkUpdate": return "Kiểm tra cập nhật ứng dụng";

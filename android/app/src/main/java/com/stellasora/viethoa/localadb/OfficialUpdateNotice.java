@@ -82,7 +82,7 @@ final class OfficialUpdateNotice {
     "Cảnh báo cập nhật Stella Sora",
     NotificationManager.IMPORTANCE_HIGH
   );
-  ch.setDescription("Cảnh báo ngay khi Yostar có bản cập nhật mới để khôi phục dữ liệu gốc trước khi vào game.");
+  ch.setDescription("Cảnh báo ngay khi Yostar có bản cập nhật mới để Tạm gỡ VH trước khi vào game.");
   ch.enableVibration(true);
   nm.createNotificationChannel(ch);
   if (nm.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
@@ -104,7 +104,7 @@ final class OfficialUpdateNotice {
     ? ("Tài nguyên " + localRes + " → " + latestRes)
     : ("Phiên bản mới " + (latestGame.isEmpty() ? latestRes : latestGame));
   String body = verLine
-    + ". KHÔNG bấm tải bản vá trong game khi còn bản Việt hoá! Chạm \"Khôi phục gốc ngay\" để đưa game về bản gốc an toàn.";
+    + ". KHÔNG bấm tải bản vá trong game khi còn bản Việt hoá! Chạm \"Tạm gỡ VH ngay\" để đưa game về bản gốc an toàn.";
 
   Notification.Builder b = new Notification.Builder(c, CHANNEL)
     .setSmallIcon(R.drawable.ic_notification)
@@ -116,7 +116,7 @@ final class OfficialUpdateNotice {
     .setPriority(Notification.PRIORITY_HIGH)
     .setAutoCancel(false)
     .setContentIntent(alertPi)
-    .addAction(new Notification.Action.Builder(R.drawable.game_icon_restore, "Khôi phục gốc ngay", restorePi).build())
+    .addAction(new Notification.Action.Builder(R.drawable.game_icon_restore, "Tạm gỡ VH ngay", restorePi).build())
     .addAction(new Notification.Action.Builder(R.drawable.game_warning_sm, "Xem cảnh báo", alertPi).build());
 
   try {

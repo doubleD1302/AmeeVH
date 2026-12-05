@@ -124,7 +124,7 @@ final class GameAlertViewBuilder {
   titleCol.addView(titleTv);
 
   TextView badgeTv = new TextView(c);
-  badgeTv.setText("BẮT BUỘC KHÔI PHỤC DỮ LIỆU GỐC");
+  badgeTv.setText("BẮT BUỘC TẠM GỠ VH TRƯỚC CẬP NHẬT");
   badgeTv.setTextColor(Color.WHITE);
   badgeTv.setTextSize(10f);
   badgeTv.setTypeface(Typeface.DEFAULT_BOLD);
@@ -250,7 +250,7 @@ final class GameAlertViewBuilder {
   strip.addView(stripIcon, siLp);
 
   TextView stripTv = new TextView(c);
-  stripTv.setText("1. Bấm nút đỏ khôi phục gốc → 2. Cập nhật game xong → 3. Mở launcher cài lại Việt hoá.");
+  stripTv.setText("1. Bấm nút đỏ Tạm gỡ VH → 2. Cập nhật game xong → 3. Mở launcher cài lại Việt hoá.");
   stripTv.setTextColor(CORAL_DARK);
   stripTv.setTextSize(12f);
   stripTv.setLineSpacing(dp(c, 1.5f), 1f);
@@ -275,7 +275,7 @@ final class GameAlertViewBuilder {
     R.drawable.game_btn_coral,
     R.drawable.game_icon_restore,
     Color.WHITE,
-    "Khôi phục dữ liệu gốc ngay",
+    "Tạm gỡ VH ngay",
     Color.WHITE,
     onRestore
   );

@@ -42,12 +42,12 @@
    <div class="guard-hero">
     <img class="guard-tyrant" src="game/zs_sf_popup_head_1.png" alt="" width="52" height="52" decoding="async">
     <div class="guard-hero-copy">
-     <h3>Khôi phục gốc trước khi mở game!</h3>
+     <h3>Tạm gỡ VH trước khi mở game!</h3>
      <p id="official-guard-summary">Tránh lỗi xác minh tệp khi tải bản vá Yostar.</p>
     </div>
    </div>
    <div class="guard-actions">
-    <button class="button game-coral wide needs-idle" data-action="guardRestore" type="button"><img src="game_icons/restore.webp" alt="" width="17" height="17" decoding="async"><span>Đóng game &amp; Khôi phục gốc</span></button>
+    <button class="button game-coral wide needs-idle" data-action="guardRestore" type="button"><img src="game_icons/restore.webp" alt="" width="17" height="17" decoding="async"><span>Đóng game &amp; Tạm gỡ VH</span></button>
     <button class="text-button compact-link" data-action="openGuardAlert" type="button"><img src="game_icons/warning_sm.webp" alt="" width="14" height="14" decoding="async">Xem chi tiết</button>
    </div>
   </article>
@@ -87,6 +87,14 @@
    </button>
    <p class="action-hint" id="payload-note">Kết nối Local ADB để cài bản dịch.</p>
 
+   <div class="preload-strip" id="preload-strip" hidden>
+    <div class="preload-copy">
+     <strong id="preload-title">Tải sẵn tài nguyên (4G/5G · Wi-Fi)</strong>
+     <span id="preload-sub">Tải trước bằng 4G/5G nếu Wi-Fi yếu — chỉ cần Wi-Fi lúc cài.</span>
+    </div>
+    <button class="button secondary xs-btn needs-idle" id="preload-action" data-action="preloadPayload" type="button"><img src="game_icons/download.webp" alt="" width="15" height="15" decoding="async"><span id="preload-btn-label">Tải sẵn</span></button>
+   </div>
+
    <button class="why-pill" id="why-blocked" type="button" hidden>
     <img src="game_icons/help.webp" alt="" width="15" height="15" decoding="async">
     <span>Xem lý do</span>
@@ -117,7 +125,7 @@
 
    <div class="tool-bar">
     <button class="tool-btn needs-idle" data-action="verify" type="button"><img src="game_icons/file_check.webp" alt="" width="16" height="16" decoding="async"><span>Kiểm tra</span></button>
-    <button class="tool-btn needs-idle" data-action="restore" type="button"><img src="game_icons/restore.webp" alt="" width="16" height="16" decoding="async"><span>Khôi phục</span></button>
+    <button class="tool-btn needs-idle" data-action="restore" type="button"><img src="game_icons/restore.webp" alt="" width="16" height="16" decoding="async"><span>Tạm gỡ VH</span></button>
     <button class="tool-btn needs-idle" data-action="sync" type="button"><img src="game_icons/refresh.webp" alt="" width="16" height="16" decoding="async"><span>Đồng bộ</span></button>
    </div>
 
@@ -242,7 +250,7 @@
     <h2><img src="game_icons/shield.webp" alt="" width="18" height="18" decoding="async">Tự tắt Gỡ lỗi không dây</h2>
     <span class="chip-badge ok" id="adb-autooff-badge"><i></i>Đang bật</span>
    </div>
-   <p class="micro-note">Cài/khôi phục xong, launcher tự tắt Gỡ lỗi không dây &amp; ngắt ADB (giữ nguyên khoá ghép đôi) để không gây lỗi ở app ngân hàng, VNeID hay game khác.</p>
+   <p class="micro-note">Cài / Tạm gỡ VH xong, launcher tự tắt Gỡ lỗi không dây &amp; ngắt ADB (giữ nguyên khoá ghép đôi) để không gây lỗi ở app ngân hàng, VNeID hay game khác.</p>
    <div class="setting-row-pair toggle-pair">
     <button class="toggle-row" id="adb-autooff-toggle" type="button" role="switch" aria-checked="true">
      <span class="toggle-copy"><strong>Tự động tắt sau khi hoàn tất</strong><span>Khuyên bật · Lần sau nối lại 1 chạm</span></span>
@@ -344,7 +352,7 @@
   <article class="card">
    <div class="card-head">
     <h2><img src="game_icons/globe.webp" alt="" width="18" height="18" decoding="async">Đồng bộ &amp; Cập nhật</h2>
-    <span class="ver-chip" id="app-version">v2.2.1</span>
+    <span class="ver-chip" id="app-version">v2.2.2</span>
    </div>
    <div class="variant-picker-row settings-variant-picker" id="settings-variant-picker">
     <div class="variant-picker-head">
@@ -355,6 +363,18 @@
      <button type="button" class="seg-btn needs-idle active" data-variant-choice="default" role="radio" aria-checked="true"><img src="game_icons/star.webp" alt="" width="14" height="14" decoding="async"><span>Bản chuẩn (AmeeVH)</span></button>
      <button type="button" class="seg-btn needs-idle" data-variant-choice="h2so4" role="radio" aria-checked="false"><img src="game_icons/sparkle.webp" alt="" width="14" height="14" decoding="async"><span>Bản H2SO4</span></button>
     </div>
+   </div>
+   <div class="variant-picker-row settings-net-picker" id="settings-download-net-picker">
+    <div class="variant-picker-head">
+     <span class="variant-picker-label">Mạng tải tài nguyên</span>
+     <span class="variant-picker-hint" id="settings-download-net-note">Linh hoạt (Wi-Fi / 4G·5G)</span>
+    </div>
+    <div class="theme-segment" role="radiogroup" aria-label="Chọn mạng tải tài nguyên">
+     <button type="button" class="seg-btn needs-idle active" data-download-net="auto" role="radio" aria-checked="true">Linh hoạt</button>
+     <button type="button" class="seg-btn needs-idle" data-download-net="cellular" role="radio" aria-checked="false">Ưu tiên 4G/5G</button>
+     <button type="button" class="seg-btn needs-idle" data-download-net="wifi" role="radio" aria-checked="false">Chỉ Wi-Fi</button>
+    </div>
+    <p class="micro-note">Tải gói linh hoạt qua Wi-Fi hoặc 4G/5G (tự chuyển 4G/5G nếu Wi-Fi yếu). Chỉ bước Cài đặt / Tạm gỡ VH qua Local ADB mới bắt buộc Wi-Fi.</p>
    </div>
    <p id="github-summary" class="micro-note">Chưa đồng bộ GitHub.</p>
    <p id="update-state" class="micro-note">Chưa kiểm tra bản mới.</p>
@@ -667,7 +687,7 @@
     <ol class="steps sw-steps">
      <li><span>1</span><div><strong>Gom icon Stella Sora gốc</strong> vào thư mục phụ hoặc trang cuối màn hình để không bấm nhầm theo thói quen.</div></li>
      <li><span>2</span><div><strong>Mỗi lần chơi game</strong>, chỉ cần bấm biểu tượng <strong>Chơi Stella VH</strong> — app tự kiểm tra bản cập nhật Yostar trong 0,2 giây rồi mở game.</div></li>
-     <li><span>3</span><div><strong>Nếu Yostar có bản cập nhật mới</strong>, lối tắt sẽ chặn lại và hiện bảng nhắc bạn khôi phục gốc an toàn trước khi tải bản vá.</div></li>
+     <li><span>3</span><div><strong>Nếu Yostar có bản cập nhật mới</strong>, lối tắt sẽ chặn lại và hiện bảng nhắc bạn Tạm gỡ VH an toàn trước khi tải bản vá.</div></li>
     </ol>
     <div class="sw-info-strip ok-strip">
      <img src="game_icons/shield.webp" alt="" width="16" height="16" decoding="async">

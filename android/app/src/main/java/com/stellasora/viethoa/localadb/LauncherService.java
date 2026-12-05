@@ -171,14 +171,15 @@ public final class LauncherService extends Service {
   String themePref = Store.normalizeTheme(cfg.optString("theme", "system"));
   String resolvedTheme = resolveTheme(c, themePref);
   String translationVariant = Store.normalizeVariant(cfg.optString("translation_variant", "default"));
+  String downloadNet = Store.normalizeDownloadNetwork(cfg.optString("download_network", "auto"));
   JSONObject support;
   try {
    support = Store.asset(c, "support/payment_methods.json");
   } catch (Exception e) {
    support = Store.obj("methods", new JSONArray());
   }
-  String appVer = "2.2.1";
-  long appCode = 35;
+  String appVer = "2.2.2";
+  long appCode = 36;
   try {
    PackageInfo pi = c.getPackageManager().getPackageInfo(Store.APP, 0);
    appVer = pi.versionName;
@@ -211,8 +212,10 @@ public final class LauncherService extends Service {
     "game", Store.obj("installed", false, "package", Store.GAME, "versionsKnown", false),
     "github", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "translationVariant", translationVariant, "announcementStatus", "unavailable", "manifestStatus", "unavailable", "message", "Chưa đồng bộ GitHub."),
     "notifications", new JSONArray(),
-    "payload", Store.obj("available", false, "compatible", false, "updateAvailable", false, "variantSwitch", false, "selectedVariant", translationVariant, "manifestVariant", translationVariant, "installedVariant", "", "reason", "Chưa có thông tin gói Android tương thích."),
-    "config", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host", "127.0.0.1"), "connectionPort", cfg.optInt("connection_port", 0), "theme", themePref, "autoDisableWirelessAdb", autoDisableAdb, "translationVariant", translationVariant),
+    "payload", Store.obj("available", false, "compatible", false, "updateAvailable", false, "variantSwitch", false, "cacheReady", false, "selectedVariant", translationVariant, "manifestVariant", translationVariant, "installedVariant", "", "reason", "Chưa có thông tin gói Android tương thích."),
+    "payloadCache", GamePatcher.emptyPayloadCacheState(),
+    "network", Store.obj("wifiConnected", ErrorReport.isWifiConnected(c), "activeTransport", DownloadNetworkRouter.activeTransportLabel(c), "downloadNetwork", downloadNet),
+    "config", Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host", "127.0.0.1"), "connectionPort", cfg.optInt("connection_port", 0), "theme", themePref, "autoDisableWirelessAdb", autoDisableAdb, "translationVariant", translationVariant, "downloadNetwork", downloadNet),
     "update", Store.obj("available", false, "downloaded", false, "message", "Chưa kiểm tra bản APK Local ADB mới."),
     "recovery", Store.obj("pending", GamePatcher.hasPending(c), "message", ""),
     "receipt", Store.obj("present", false),
@@ -237,9 +240,13 @@ public final class LauncherService extends Service {
     String themePref = Store.theme(c);
     boolean autoDisableAdb = Store.autoDisableWirelessAdb(c);
     String translationVariant = Store.translationVariant(c);
+    String downloadNet = Store.downloadNetwork(c);
     j.getJSONObject("config").put("theme", themePref);
     j.getJSONObject("config").put("autoDisableWirelessAdb", autoDisableAdb);
     j.getJSONObject("config").put("translationVariant", translationVariant);
+    j.getJSONObject("config").put("downloadNetwork", downloadNet);
+    j.put("network", Store.obj("wifiConnected", ErrorReport.isWifiConnected(c), "activeTransport", DownloadNetworkRouter.activeTransportLabel(c), "downloadNetwork", downloadNet));
+    j.put("payloadCache", GamePatcher.inspectPayloadCache(c, s.manifest));
     if (s.manifest == null && j.has("payload")) {
      j.getJSONObject("payload").put("selectedVariant", translationVariant);
      j.getJSONObject("payload").put("manifestVariant", translationVariant);
@@ -316,6 +323,21 @@ public final class LauncherService extends Service {
   state = base(this);
   adb = new AdbClient(this);
   patcher = new GamePatcher(this, adb, (message, percent) -> progress(message, percent));
+  try {
+   ChannelClient ch = new ChannelClient(this);
+   JSONObject cached = ch.loadCachedManifest();
+   if (cached != null && GamePatcher.inspectPayloadCache(this, cached).optBoolean("ready", false)) {
+    manifest = cached;
+    JSONObject gh = state.getJSONObject("github");
+    String mVar = Store.normalizeVariant(cached.optString("translation_variant", ch.variant));
+    gh.put("manifestStatus", "cached");
+    gh.put("translationVersion", cached.optString("version", ""));
+    gh.put("manifestVariant", mVar);
+    gh.put("manifestSha256", cached.optString("manifest_sha256", ""));
+    gh.put("message", "Đã có sẵn gói tải trước (" + Store.variantShortLabel(mVar) + ").");
+    refreshPayload();
+   }
+  } catch (Exception ignored) {}
   adb.onLoss = () -> {
    if (!adb.verified) {
     String reason = adb.lastLossReason;
@@ -436,7 +458,7 @@ public final class LauncherService extends Service {
       set("officialUpdate", off);
       OfficialUpdateNotice.notifyIfNeeded(this, off);
       String msg = off.optBoolean("needsRestore")
-        ? ("Yostar đã phát hành bản cập nhật mới (RES " + off.optString("latestResourceVersion") + "). Hãy khôi phục dữ liệu gốc trước khi vào game!")
+        ? ("Yostar đã phát hành bản cập nhật mới (RES " + off.optString("latestResourceVersion") + "). Hãy bấm Tạm gỡ VH trước khi vào game!")
         : ("Máy chủ Yostar hiện tại: v" + off.optString("latestGameVersion", "?") + " · RES " + off.optString("latestResourceVersion", "?") + ".");
       DiagnosticLog.log(this, "checkOfficialUpdate", msg);
       setMessage(msg);
@@ -616,12 +638,52 @@ public final class LauncherService extends Service {
       DiagnosticLog.log(this, "detect", "Hoàn tất kiểm tra game trên thiết bị.");
       setMessage("Đã đọc thông tin game thực tế từ thiết bị.");
       break;
-     case "install": {
+     case "preloadPayload": {
       String desiredVariant = Store.translationVariant(this);
+      ChannelClient ch = new ChannelClient(this);
       JSONObject prefetched = (manifest != null
         && desiredVariant.equals(Store.normalizeVariant(manifest.optString("translation_variant", "default")))
         && manifestSyncedAt > 0
-        && SystemClock.elapsedRealtime() - manifestSyncedAt < 60000L) ? manifest : null;
+        && SystemClock.elapsedRealtime() - manifestSyncedAt < 600000L) ? manifest : null;
+      if (prefetched == null) {
+       progress("Đang đọc danh sách gói Android (" + Store.variantShortLabel(desiredVariant) + ")…", 2);
+       JSONObject rel = ch.freshRelease();
+       prefetched = ch.androidManifest(rel);
+       manifest = prefetched;
+       manifestSyncedAt = SystemClock.elapsedRealtime();
+       synchronized (this) {
+        JSONObject gh = state.getJSONObject("github");
+        gh.put("manifestStatus", "available");
+        gh.put("translationVersion", prefetched.optString("version", ""));
+        gh.put("manifestVariant", desiredVariant);
+        gh.put("manifestSha256", prefetched.optString("manifest_sha256", ""));
+        gh.remove("errorCode");
+        gh.remove("errorReportId");
+        gh.put("message", "Đã đọc gói Android (" + Store.variantShortLabel(desiredVariant) + ") được kê khai.");
+       }
+      }
+      JSONObject preRes = patcher.preload(ch, prefetched);
+      refreshPayload();
+      String vShort = Store.variantShortLabel(preRes.optString("variant", desiredVariant));
+      String ver = preRes.optString("version", "");
+      long dl = preRes.optLong("downloadedBytes", 0L);
+      String okPre = (dl == 0L)
+        ? ("Gói " + ver + " (" + vShort + ") đã tải sẵn đủ 100% trong máy. Khi cài chỉ cần bật Wi-Fi + Local ADB (không cần tải lại).")
+        : ("Đã tải sẵn 100% gói " + ver + " (" + vShort + ", " + DownloadNetworkRouter.formatBytes(dl) + ") vào máy! Khi cài chỉ cần bật Wi-Fi + Local ADB (không cần tải lại).");
+      DiagnosticLog.log(this, "preloadPayload", okPre);
+      setMessage(okPre);
+      break;
+     }
+     case "install": {
+      String desiredVariant = Store.translationVariant(this);
+      boolean manifestMatchesVariant = manifest != null
+        && desiredVariant.equals(Store.normalizeVariant(manifest.optString("translation_variant", "default")));
+      boolean freshInRam = manifestMatchesVariant
+        && manifestSyncedAt > 0
+        && SystemClock.elapsedRealtime() - manifestSyncedAt < 60000L;
+      boolean offlineCacheReady = manifestMatchesVariant
+        && GamePatcher.inspectPayloadCache(this, manifest).optBoolean("ready", false);
+      JSONObject prefetched = (freshInRam || offlineCacheReady) ? manifest : null;
       JSONObject receipt = patcher.install(new ChannelClient(this), prefetched);
       detectGame();
       int installedCount = receipt.getJSONArray("files").length();
@@ -664,7 +726,7 @@ public final class LauncherService extends Service {
       JSONObject adbClose = Store.autoDisableWirelessAdb(this) ? disableWirelessAdbCleanly("restore") : null;
       String baseRestore = restoreRes != null && !restoreRes.optString("message", "").isEmpty()
         ? restoreRes.optString("message")
-        : "Đã khôi phục dữ liệu gốc chuẩn MD5 của nhà phát hành.";
+        : "Đã Tạm gỡ VH — đưa game về bản gốc chuẩn MD5 của nhà phát hành.";
       String adbNote = adbClose != null ? adbClose.optString("summary", "") : "";
       String okRestore = adbNote.isEmpty() ? baseRestore : (baseRestore + " " + adbNote);
       DiagnosticLog.log(this, "restore", okRestore);
@@ -676,8 +738,8 @@ public final class LauncherService extends Service {
        if (wsAfter == 1) qa.add("open_wireless");
        if (isDevOptions(this)) qa.add("open_dev_settings");
        JSONObject doneData = Store.obj(
-         "title", "Đã khôi phục dữ liệu gốc",
-         "errorTitle", "Đã khôi phục dữ liệu gốc",
+         "title", "Đã Tạm gỡ VH thành công",
+         "errorTitle", "Đã Tạm gỡ VH thành công",
          "message", okRestore,
          "explain", baseRestore + "\n\n" + adbNote
            + (isDevOptions(this) ? "\nNếu app ngân hàng / VNeID yêu cầu tắt cả Tuỳ chọn nhà phát triển, chạm nút bên dưới để tắt nhanh." : ""),
@@ -705,15 +767,15 @@ public final class LauncherService extends Service {
        pendingGuardRestore = true;
        beginAutoConnect = true;
        promptWirelessIfSlow = true;
-       setAdb("status", "Đang kết nối Local ADB để khôi phục dữ liệu gốc…");
-       setMessage("Đang tự kết nối Local ADB để đóng Stella Sora và khôi phục dữ liệu gốc…");
+       setAdb("status", "Đang kết nối Local ADB để Tạm gỡ VH…");
+       setMessage("Đang tự kết nối Local ADB để đóng Stella Sora và Tạm gỡ VH…");
        break;
       }
       pendingGuardRestore = false;
-      progress("Đang đóng Stella Sora an toàn trước khi khôi phục…", 10);
+      progress("Đang đóng Stella Sora an toàn trước khi Tạm gỡ VH…", 10);
       patcher.forceStopGame();
       if (!patcher.hasTarget()) detectGame();
-      progress("Đang khôi phục dữ liệu gốc chuẩn MD5 từ Yostar…", 25);
+      progress("Đang Tạm gỡ VH — đưa game về bản gốc chuẩn MD5…", 25);
       JSONObject guardRes = patcher.restore();
       detectGame();
       JSONObject offAfter = OfficialAndroidClient.readCachedGuardState(this);
@@ -721,19 +783,19 @@ public final class LauncherService extends Service {
       JSONObject adbClose = Store.autoDisableWirelessAdb(this) ? disableWirelessAdbCleanly("guardRestore") : null;
       String guardDetail = guardRes != null ? guardRes.optString("message", "") : "";
       String adbNote = adbClose != null ? adbClose.optString("summary", "") : "";
-      DiagnosticLog.log(this, "guardRestore", "Đã đóng Stella Sora và khôi phục dữ liệu gốc hoàn tất. " + guardDetail + " " + adbNote);
+      DiagnosticLog.log(this, "guardRestore", "Đã đóng Stella Sora và Tạm gỡ VH hoàn tất. " + guardDetail + " " + adbNote);
       String curG = state.getJSONObject("game").optString("gameVersion", "");
       String latestG = offAfter.optString("latestGameVersion", "");
       if (latestG.isEmpty() && manifest != null) latestG = manifest.optString("client_game_version", "");
       String targetLabel = !latestG.isEmpty() ? ("v" + latestG) : "bản mới nhất";
       String curLabel = !curG.isEmpty() ? (" (v" + curG + ")") : "";
-      setMessage("Đã khôi phục dữ liệu gốc!" + (adbNote.isEmpty() ? "" : (" " + adbNote)) + " Hãy mở Stella Sora để cập nhật lên " + targetLabel + ".");
+      setMessage("Đã Tạm gỡ VH!" + (adbNote.isEmpty() ? "" : (" " + adbNote)) + " Hãy mở Stella Sora để cập nhật lên " + targetLabel + ".");
       List<String> guardQa = new ArrayList<>(Arrays.asList("launch_game", "open_play_store"));
       if (adbClose != null && adbClose.optInt("wirelessStateAfter", -1) == 1) guardQa.add("open_wireless");
       if (isDevOptions(this)) guardQa.add("open_dev_settings");
       JSONObject guideData = Store.obj(
-        "title", "Đã khôi phục dữ liệu gốc thành công!",
-        "errorTitle", "Đã khôi phục dữ liệu gốc thành công!",
+        "title", "Đã Tạm gỡ VH thành công!",
+        "errorTitle", "Đã Tạm gỡ VH thành công!",
         "message", "Stella Sora trên máy đã về bản gốc sạch sẽ" + curLabel + ". Hãy mở game để tự tải bản cập nhật " + targetLabel + " rồi mới cài lại Việt hoá.",
         "explain", "Stella Sora trên máy đã về bản gốc sạch sẽ" + curLabel + "."
           + (adbNote.isEmpty() ? "" : ("\n" + adbNote))
@@ -801,7 +863,7 @@ public final class LauncherService extends Service {
        if (pending.exists()) pending.delete();
       }
       if (!apk.isFile()) {
-       ChannelClient.download(info.getString("apk_url"), apk, info.getLong("size"), info.getString("sha256"), (text, pct) -> progress(text, pct));
+       ChannelClient.download(this, info.getString("apk_url"), apk, info.getLong("size"), info.getString("sha256"), (text, pct) -> progress(text, pct));
       }
       ChannelClient.verifyApk(this, apk, info);
       Store.write(Store.internal(this, "pending_update.json"), info);
@@ -1006,11 +1068,14 @@ public final class LauncherService extends Service {
     : noData ? "E-GAME-NO-DATA"
     : !versionsKnown ? "E-GAME-VERSION"
     : "E-PKG-MISMATCH";
+  JSONObject cacheState = GamePatcher.inspectPayloadCache(this, manifest);
+  state.put("payloadCache", cacheState);
   state.put("payload", Store.obj(
     "available", available,
     "compatible", compatible,
     "updateAvailable", updateAvailable,
     "variantSwitch", variantSwitch,
+    "cacheReady", cacheState.optBoolean("ready", false),
     "selectedVariant", selectedVariant,
     "manifestVariant", manifestVariant,
     "installedVariant", installedVariant,
@@ -1056,6 +1121,11 @@ public final class LauncherService extends Service {
   } else if (input.has("translation_variant")) {
    cfg.put("translation_variant", Store.normalizeVariant(input.optString("translation_variant", "default")));
   }
+  if (input.has("downloadNetwork")) {
+   cfg.put("download_network", Store.normalizeDownloadNetwork(input.optString("downloadNetwork", "auto")));
+  } else if (input.has("download_network")) {
+   cfg.put("download_network", Store.normalizeDownloadNetwork(input.optString("download_network", "auto")));
+  }
   String newVariant = Store.normalizeVariant(cfg.optString("translation_variant", "default"));
   Store.validateConfig(cfg);
   synchronized (UpdateNotice.class) {
@@ -1077,7 +1147,7 @@ public final class LauncherService extends Service {
  }
 
  private static JSONObject configState(JSONObject cfg) {
-  return Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host"), "connectionPort", cfg.optInt("connection_port", 0), "theme", Store.normalizeTheme(cfg.optString("theme", "system")), "autoDisableWirelessAdb", cfg.optBoolean("auto_disable_wireless_adb", true), "translationVariant", Store.normalizeVariant(cfg.optString("translation_variant", "default")));
+  return Store.obj("repo", cfg.optString("repo"), "branch", cfg.optString("branch"), "host", cfg.optString("host"), "connectionPort", cfg.optInt("connection_port", 0), "theme", Store.normalizeTheme(cfg.optString("theme", "system")), "autoDisableWirelessAdb", cfg.optBoolean("auto_disable_wireless_adb", true), "translationVariant", Store.normalizeVariant(cfg.optString("translation_variant", "default")), "downloadNetwork", Store.normalizeDownloadNetwork(cfg.optString("download_network", "auto")));
  }
 
  private void startQuickPair() {
@@ -1463,7 +1533,7 @@ public final class LauncherService extends Service {
   if (destroying) return;
   int types = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
   String phase = state.optString("phase");
-  if (busy.get() && Arrays.asList("sync", "checkUpdate", "prepareUpdate", "install").contains(phase)) {
+  if (busy.get() && Arrays.asList("sync", "preloadPayload", "checkUpdate", "prepareUpdate", "install").contains(phase)) {
    types |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
   }
   try {

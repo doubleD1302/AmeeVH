@@ -11,13 +11,15 @@
     adb:{connected:false,paired:false,hasIdentity:false,host:'127.0.0.1',pairingPort:0,connectionPort:0,wirelessDebuggingState:-1,autoDisableWirelessAdb:true,status:'Chưa nối',notificationPairing:{active:false,stage:'',message:''}},
     game:{installed:false,package:'com.YoStarEN.StellaSora',root:'',gameVersion:'',resourceVersion:'',versionsKnown:false,noData:false,wrongEdition:''},
     github:{repo:'doubleD1302/AmeeVH',branch:'main',translationVariant:'default',manifestVariant:'',announcementStatus:'Chưa đọc',releaseVersion:'',manifestStatus:'Chưa đọc',translationVersion:'',manifestSha256:'',message:'Chưa đồng bộ.'},
-    notifications:[],payload:{available:false,compatible:false,updateAvailable:false,variantSwitch:false,selectedVariant:'default',manifestVariant:'default',installedVariant:'',mismatchKind:'',supportedGameVersion:'',supportedResourceVersion:'',reason:'Đồng bộ GitHub để xem gói Android.'},
-    config:{repo:'doubleD1302/AmeeVH',branch:'main',host:'127.0.0.1',connectionPort:0,theme:'system',autoDisableWirelessAdb:true,translationVariant:'default'},
+    notifications:[],payload:{available:false,compatible:false,updateAvailable:false,variantSwitch:false,cacheReady:false,selectedVariant:'default',manifestVariant:'default',installedVariant:'',mismatchKind:'',supportedGameVersion:'',supportedResourceVersion:'',reason:'Đồng bộ GitHub để xem gói Android.'},
+    payloadCache:{ready:false,cachedBytes:0,totalDownloadBytes:0,missingBytes:0,cachedCount:0,totalCount:0,hasPartial:false,variant:'',version:'',manifestSha256:''},
+    network:{wifiConnected:false,activeTransport:'',downloadNetwork:'auto'},
+    config:{repo:'doubleD1302/AmeeVH',branch:'main',host:'127.0.0.1',connectionPort:0,theme:'system',autoDisableWirelessAdb:true,translationVariant:'default',downloadNetwork:'auto'},
     update:{available:false,downloaded:false,message:'Chưa kiểm tra bản mới.'},recovery:{pending:false,message:''},receipt:{present:false,variant:'',manifestSha256:''},
     officialUpdate:{checked:false,updateAvailable:false,vhModified:false,needsRestore:false,localGameVersion:'',localResourceVersion:'',latestGameVersion:'',latestResourceVersion:'',checkedAt:0},
     guard:{shortcutPinned:false,shortcutPinnedByOs:false,shortcutCallbackReceived:false,shortcutPinAttempts:0,canPinShortcut:true,notificationsEnabled:true,wirelessDebuggingState:-1,pendingRestore:false,oemFamily:'generic'},
     support:{methods:[]},
-    app:{versionName:'2.2.1',versionCode:35,variant:'localadb',theme:'system',resolvedTheme:'light'}
+    app:{versionName:'2.2.2',versionCode:36,variant:'localadb',theme:'system',resolvedTheme:'light'}
   };
 
   let state = initial, currentPage = 'overview';
@@ -49,7 +51,7 @@
       sourcePath: 'android/app/src/main/java/com/stellasora/viethoa/localadb/LaunchGuardActivity.java',
       why: [
         'Mỗi khi bấm vào biểu tượng tròn Chơi Stella VH, app tự hỏi máy chủ Yostar trong ~0,2 giây trước khi mở game.',
-        'Nếu Yostar vừa ra bản cập nhật mới, lối tắt sẽ chặn lại và nhắc khôi phục gốc trước, tránh lỗi hỏng bản vá game.',
+        'Nếu Yostar vừa ra bản cập nhật mới, lối tắt sẽ chặn lại và nhắc Tạm gỡ VH trước, tránh lỗi hỏng bản vá game.',
         'Launcher đã gỡ quyền Trợ năng và Hiển thị nổi. Khi chơi qua lối tắt, bạn cũng không cần bật Local ADB.'
       ],
       pledges: [
@@ -73,7 +75,7 @@
         'Chỉ dùng quyền Thông báo thông thường như Zalo/Messenger — không cần Trợ năng hay Local ADB.'
       ],
       pledges: [
-        'Không gửi quảng cáo, không spam — chỉ báo đúng lúc game có bản vá cần khôi phục gốc hoặc có bản dịch mới.',
+        'Không gửi quảng cáo, không spam — chỉ báo đúng lúc game có bản vá cần Tạm gỡ VH hoặc có bản dịch mới.',
         'Tự đọc phiên bản đã cài ngay trong bộ nhớ riêng của launcher, không quét dữ liệu ứng dụng khác.',
         'Không ảnh hưởng tới app ngân hàng, VNeID hay bất kỳ ứng dụng bảo mật nào.'
       ],
@@ -89,21 +91,22 @@
       sourcePath: 'android/app/src/main/java/com/stellasora/viethoa/localadb/GamePatcher.java',
       why: [
         'Từ Android 11+, hệ thống chặn app thông thường đọc/ghi thư mục Android/data/com.YoStarEN.StellaSora/files.',
-        'Local ADB chỉ cần bật tạm 1–2 phút đúng lúc cài/cập nhật hoặc khôi phục gốc; làm xong launcher TỰ ĐỘNG tắt Gỡ lỗi không dây & ngắt kết nối.',
+        'Local ADB chỉ cần bật tạm 1–2 phút đúng lúc cài/cập nhật hoặc Tạm gỡ VH; làm xong launcher TỰ ĐỘNG tắt Gỡ lỗi không dây & ngắt kết nối.',
         'Khi chơi game hằng ngày và nhận cảnh báo cập nhật, bạn hoàn toàn không cần bật Local ADB.'
       ],
       pledges: [
         'Đường dẫn bị khoá chặt trong đúng thư mục dữ liệu của com.YoStarEN.StellaSora (chặn vượt thư mục & symlink).',
         'Khoá ghép đôi ADB sinh cục bộ trong bộ nhớ riêng của máy, không bao giờ gửi ra internet.',
-        'Tự động tắt Gỡ lỗi không dây ngay sau khi cài/khôi phục xong (giữ nguyên khoá ghép đôi để lần sau nối lại 1 chạm).'
+        'Tự động tắt Gỡ lỗi không dây ngay sau khi cài / Tạm gỡ VH xong (giữ nguyên khoá ghép đôi để lần sau nối lại 1 chạm).'
       ],
       promptFiles: [
         'android/app/src/main/java/com/stellasora/viethoa/localadb/GamePatcher.java',
         'android/app/src/main/java/com/stellasora/viethoa/localadb/AdbBrokerService.java',
         'android/app/src/main/java/com/stellasora/viethoa/localadb/LocalAdbPortScanner.java',
+        'android/app/src/main/java/com/stellasora/viethoa/localadb/DownloadNetworkRouter.java',
         'android/app/src/main/AndroidManifest.xml'
       ],
-      promptFocus: 'tính năng Local ADB (Gỡ lỗi không dây nội bộ) và quy trình ghi/khôi phục tệp game'
+      promptFocus: 'tính năng Local ADB (Gỡ lỗi không dây nội bộ) và quy trình cài / Tạm gỡ VH tệp game'
     }
   };
 
@@ -124,6 +127,7 @@
     launch_game:          {label:'Mở Stella Sora', icon:'play', action:'launchGame', close:true},
     open_play_store:      {label:'Mở Google Play', icon:'download', action:'openPlayStore', close:false},
     recover:              {label:'Phục hồi ngay', icon:'restore', action:'recover', close:true},
+    preload_payload:      {label:'Tải sẵn (4G/5G)', icon:'download', action:'preloadPayload', close:true},
     install_patch:        {label:'Cài Việt hoá', icon:'download', action:'install', close:true},
     reset_channel:        {label:'Kênh mặc định', icon:'refresh', action:'resetChannel', close:true}
   };
@@ -245,6 +249,34 @@
       btn.disabled = !!busy;
     });
     text('settings-variant-note', variantLabel(v));
+  }
+  function normalizeDownloadNetwork(raw) {
+    const t = String(raw || '').trim().toLowerCase();
+    if (t === 'cellular' || t === '5g' || t === '4g') return 'cellular';
+    if (t === 'wifi') return 'wifi';
+    return 'auto';
+  }
+  function downloadNetworkLabel(raw) {
+    const m = normalizeDownloadNetwork(raw);
+    if (m === 'cellular') return 'Ưu tiên 4G/5G';
+    if (m === 'wifi') return 'Chỉ Wi-Fi';
+    return 'Linh hoạt (Wi-Fi / 4G·5G)';
+  }
+  function applyDownloadNetworkSelection(rawMode, busy) {
+    const m = normalizeDownloadNetwork(rawMode);
+    document.querySelectorAll('[data-download-net]').forEach(btn => {
+      const active = btn.dataset.downloadNet === m;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', String(active));
+      btn.disabled = !!busy;
+    });
+    text('settings-download-net-note', downloadNetworkLabel(m));
+  }
+  function fmtMb(bytes) {
+    const b = Number(bytes) || 0;
+    if (b <= 0) return '0 MB';
+    if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
   }
 
   function setCopyLabel(label, copied=false) {
@@ -409,8 +441,15 @@
       if (np.active && np.stage === 'discovering_connect') {
         return {modal:'manualPort',caption:'Đang dò cổng ADB · Nhập 5 số',icon:'globe',note:'Đang quét tự động (mDNS + cục bộ). Chạm để nhập nhanh 5 số cổng nếu máy chặn dò tự động.'};
       }
-      if (state.adb.hasIdentity) return {action:'autoConnect',caption:'Kết nối nhanh Local ADB',icon:'wifi',note:'Bật Wi-Fi + Gỡ lỗi không dây rồi chạm (tự tìm cổng kể cả khi chặn mDNS).'};
-      return {page:'adb',caption:'Kết nối Local ADB',icon:'shield',note:'Ghép đôi 1 lần trực tiếp trên điện thoại.'};
+      if (state.adb.hasIdentity) {
+        const cachedNote = state.payload && state.payload.cacheReady
+          ? 'Gói đã tải sẵn 100% trong máy — bật Wi-Fi + Gỡ lỗi không dây rồi chạm để cài ngay (không cần tải lại).'
+          : 'Bật Wi-Fi + Gỡ lỗi không dây rồi chạm (có thể bấm Tải sẵn bằng 4G/5G bên dưới trước).';
+        return {action:'autoConnect',caption:'Kết nối nhanh Local ADB',icon:'wifi',note:cachedNote};
+      }
+      return {page:'adb',caption:'Kết nối Local ADB',icon:'shield',note: state.payload && state.payload.cacheReady
+        ? 'Gói đã tải sẵn trong máy · Ghép đôi Local ADB 1 lần qua Wi-Fi để cài ngay.'
+        : 'Ghép đôi 1 lần qua Wi-Fi (bạn có thể bấm Tải sẵn bằng 4G/5G bên dưới trước).'};
     }
     if (!state.game.installed || !state.game.root || !state.game.versionsKnown) {
       if (state.game.wrongEdition) return {action:'detect',caption:'Tìm lại bản Global EN',icon:'search',note:'Đang thấy bản ' + state.game.wrongEdition + '.'};
@@ -476,7 +515,7 @@
   }
 
   function renderState(data) {
-    const nested = ['progress','adb','game','github','config','payload','update','recovery','receipt','officialUpdate','guard','support','app','device','lastError'];
+    const nested = ['progress','adb','game','github','config','payload','payloadCache','network','update','recovery','receipt','officialUpdate','guard','support','app','device','lastError'];
     const merged = {...initial, ...data};
     nested.forEach(key => { merged[key] = {...initial[key], ...(data[key] || {})}; });
     merged.adb.notificationPairing = {...initial.adb.notificationPairing, ...((data.adb || {}).notificationPairing || {})};
@@ -502,6 +541,7 @@
     if ($('dev-mode-warning')) $('dev-mode-warning').hidden = devEnabled;
     document.querySelectorAll('.needs-idle').forEach(e => { e.disabled = !!state.busy; });
     applyVariantSelection((state.config && state.config.translationVariant) || (state.payload && state.payload.selectedVariant) || 'default', state.busy);
+    applyDownloadNetworkSelection((state.config && state.config.downloadNetwork) || (state.network && state.network.downloadNetwork) || 'auto', state.busy);
 
     const adb = state.adb, game = state.game, p = state.payload, gh = state.github, off = state.officialUpdate || {}, grd = state.guard || {}, rc = state.receipt || {};
     const instShort = variantShortLabel(rc.variant || p.installedVariant || 'default');
@@ -514,7 +554,7 @@
     const heroPill = $('hero-status-pill');
     if (heroPill) {
       let hCls = 'hero-pill', hTxt = 'Chưa kết nối ADB';
-      if (off.needsRestore) { hCls += ' danger'; hTxt = 'Cần khôi phục gốc!'; }
+      if (off.needsRestore) { hCls += ' danger'; hTxt = 'Cần Tạm gỡ VH!'; }
       else if (rc.present && !rc.stale && p.variantSwitch) { hCls += ' ok'; hTxt = 'Đang cài ' + (rc.version || '') + ' · ' + instShort; }
       else if (rc.present && !rc.stale && !p.updateAvailable) { hCls += ' ok'; hTxt = 'Việt hoá ' + (rc.version || '') + ' · ' + instShort; }
       else if (rc.present && (rc.stale || p.updateAvailable)) { hCls += ' warn'; hTxt = 'Có bản dịch mới'; }
@@ -575,6 +615,30 @@
     text('install-caption', main.caption);
     $('main-action-icon').src = ICON(main.icon);
     text('payload-note', main.note);
+
+    const pc = state.payloadCache || {};
+    const preloadStrip = $('preload-strip');
+    const preloadBtn = $('preload-action');
+    if (preloadStrip) {
+      const alreadyUpToDate = !!(rc.present && !rc.stale && !p.updateAvailable && !p.variantSwitch);
+      const showPreload = !!p.available && !alreadyUpToDate && ((pc.totalCount || 0) > 0 || !!pc.ready);
+      preloadStrip.hidden = !showPreload;
+      if (showPreload) {
+        const isReady = !!pc.ready;
+        preloadStrip.classList.toggle('ready', isReady);
+        if (isReady) {
+          text('preload-title', '✓ Đã tải sẵn gói ' + (pc.version || p.version || '') + ' (' + pkgShort + ')');
+          text('preload-sub', 'Cài qua Local ADB không cần tải lại — chỉ cần bật Wi-Fi lúc cài.');
+          if (preloadBtn) preloadBtn.hidden = true;
+        } else {
+          const miss = fmtMb(pc.missingBytes || pc.totalDownloadBytes || 0);
+          text('preload-title', pc.hasPartial ? ('Tải tiếp gói (' + miss + ')') : ('Tải sẵn bằng 4G/5G · Wi-Fi (' + miss + ')'));
+          text('preload-sub', 'Không cần Wi-Fi hay Local ADB · Tải sẵn vào máy để cài nhanh khi có Wi-Fi.');
+          text('preload-btn-label', pc.hasPartial ? 'Tải tiếp' : 'Tải sẵn');
+          if (preloadBtn) preloadBtn.hidden = false;
+        }
+      }
+    }
 
     let whyCode = '', whyId = '';
     if (!p.available && gh.errorCode) { whyCode = gh.errorCode; whyId = gh.errorReportId || ''; }
@@ -683,7 +747,7 @@
       }
     }
     text('guard-yostar-summary', off.checked && off.latestResourceVersion
-      ? ('RES ' + off.latestResourceVersion + (off.needsRestore ? ' · Cần khôi phục gốc ngay!' : (off.vhModified ? ' · Bản Việt hoá an toàn.' : ' · Game đang ở bản gốc.')))
+      ? ('RES ' + off.latestResourceVersion + (off.needsRestore ? ' · Cần Tạm gỡ VH ngay!' : (off.vhModified ? ' · Bản Việt hoá an toàn.' : ' · Game đang ở bản gốc.')))
       : 'Tự kiểm tra Yostar trên cả Wi-Fi & 4G/5G (không cần ADB hay Trợ năng).');
 
     const lines = [gh.message || 'Chưa đồng bộ.'];
@@ -692,7 +756,7 @@
     text('github-state', lines.join('\n'));
 
     text('github-summary', p.available ? ('Gói Android ' + (p.version || gh.translationVersion || '') + ' (' + pkgShort + ') sẵn sàng.') : (gh.message || 'Chưa đồng bộ GitHub.'));
-    text('app-version', 'v' + (state.app.versionName || '2.2.1') + ' (' + (state.app.versionCode || 35) + ')');
+    text('app-version', 'v' + (state.app.versionName || '2.2.2') + ' (' + (state.app.versionCode || 36) + ')');
     text('update-state', state.update.message || 'Chưa kiểm tra bản mới.');
     $('install-update').hidden = !state.update.available && !state.update.downloaded;
     $('install-update').querySelector('span').textContent = state.update.downloaded ? 'Cài APK mới' : 'Tải bản cập nhật';
@@ -1165,6 +1229,15 @@
     request('setTranslationVariant', {variant: choice});
     showToast('Đã chọn ' + variantLabel(choice) + ' · Đang đồng bộ…');
   }));
+  document.querySelectorAll('[data-download-net]').forEach(btn => btn.addEventListener('click', () => {
+    if (state.busy) return;
+    haptic();
+    const choice = normalizeDownloadNetwork(btn.dataset.downloadNet || 'auto');
+    state.config.downloadNetwork = choice;
+    applyDownloadNetworkSelection(choice, state.busy);
+    request('setDownloadNetwork', {mode: choice});
+    showToast('Mạng tải tài nguyên: ' + downloadNetworkLabel(choice));
+  }));
 
   function openManualPortModal(info={}) {
     const ov = $('manual-port-overlay'); if (!ov) return;
@@ -1234,7 +1307,7 @@
     request('pair', {host:$('adb-host').value.trim(), pairingPort, code}); $('pair-code').value = '';
   });
   $('manual-connect').addEventListener('click', () => { haptic(); const connectionPort = port('connect-port'); if (connectionPort != null) request('connect', {host:$('adb-host').value.trim(), connectionPort}); });
-  $('save-settings').addEventListener('click', () => { haptic(); const raw = $('connect-port').value.trim(); const connectionPort = raw ? port('connect-port') : 0; if (connectionPort == null) return; request('saveSettings', {repo:$('repo').value.trim(), branch:$('branch').value.trim(), host:$('adb-host').value.trim(), connectionPort, translationVariant: normalizeVariant(state.config && state.config.translationVariant)}); });
+  $('save-settings').addEventListener('click', () => { haptic(); const raw = $('connect-port').value.trim(); const connectionPort = raw ? port('connect-port') : 0; if (connectionPort == null) return; request('saveSettings', {repo:$('repo').value.trim(), branch:$('branch').value.trim(), host:$('adb-host').value.trim(), connectionPort, translationVariant: normalizeVariant(state.config && state.config.translationVariant), downloadNetwork: normalizeDownloadNetwork(state.config && state.config.downloadNetwork)}); });
 
   $('last-error-open').addEventListener('click', () => { haptic(); request('openLastError', {id: $('last-error-strip').dataset.reportId || ''}); });
   $('last-error-copy').addEventListener('click', () => { haptic(); request('copyError', {id: $('last-error-strip').dataset.reportId || ''}); });

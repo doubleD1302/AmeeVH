@@ -42,9 +42,9 @@ public final class MainActivity extends Activity implements LauncherService.List
  private long syncedServiceBootId;
 
  private final Set<String> allowed = new HashSet<>(Arrays.asList(
-   "state", "sync", "saveSettings", "setTheme", "setTranslationVariant", "setAutoDisableWirelessAdb", "resetChannel", "probeNetwork",
+   "state", "sync", "saveSettings", "setTheme", "setTranslationVariant", "setDownloadNetwork", "setAutoDisableWirelessAdb", "resetChannel", "probeNetwork",
    "pair", "connect", "autoConnect", "disconnect", "disableWirelessAdb",
-   "startPairingNotification", "cancelPairing", "detect", "install", "verify", "restore", "recover",
+   "startPairingNotification", "cancelPairing", "detect", "preloadPayload", "install", "verify", "restore", "recover",
    "checkUpdate", "installUpdate", "checkOfficialUpdate", "guardRestore",
    "pinGuardShortcut", "checkGuardShortcut", "confirmShortcutQuirk",
    "openAppInfoSettings", "openGuardAlert",
@@ -285,6 +285,12 @@ public final class MainActivity extends Activity implements LauncherService.List
      emitState();
      break;
     }
+    case "setDownloadNetwork": {
+     String mode = Store.normalizeDownloadNetwork(args.optString("mode", "auto"));
+     Store.saveDownloadNetwork(this, mode);
+     emitState();
+     break;
+    }
     case "probeNetwork": {
      LauncherService.probeNetwork(this, args.optString("id", ""));
      break;
@@ -441,14 +447,17 @@ public final class MainActivity extends Activity implements LauncherService.List
          : (cfgObj != null ? cfgObj.optString("translationVariant", Store.translationVariant(this)) : Store.translationVariant(this))
      );
      boolean variantSwitch = payloadObj != null && payloadObj.optBoolean("variantSwitch", false);
+     boolean cacheReady = payloadObj != null && payloadObj.optBoolean("cacheReady", false);
      String title = action.equals("install") ? installDialogTitle(selectedVariant, variantSwitch)
-       : action.equals("restore") ? "Khôi phục dữ liệu gốc Yostar" : "Phục hồi thao tác";
+       : action.equals("restore") ? "Tạm gỡ VH (về bản gốc Yostar)" : "Phục hồi thao tác";
      String text = action.equals("install")
        ? ("Gói cài đặt: " + Store.variantLabel(selectedVariant) + ".\n"
-         + (variantSwitch
-           ? "Các tệp dùng chung đã xác minh SHA256 trong bộ nhớ đệm sẽ được tái sử dụng ngay không cần tải lại."
-           : "Chỉ cài các tệp Android khớp phiên bản và SHA256. Gói Windows sẽ bị từ chối."))
-       : action.equals("restore") ? "Đối chiếu toàn bộ tệp game với bảng kê gốc ss_and.mani (MD5), tự tải lại đúng bản gốc từ máy chủ Yostar nếu backup thiếu/lệch và dọn bộ nhớ tạm cập nhật (Temporary_Store) để tránh lỗi Patch file verification failed."
+         + (cacheReady
+           ? "Đã tải sẵn 100% tệp trong máy — bước này sẽ cài trực tiếp không cần tải lại qua mạng (chỉ cần Wi-Fi giữ Local ADB)."
+           : variantSwitch
+             ? "Các tệp dùng chung đã xác minh SHA256 trong bộ nhớ đệm sẽ được tái sử dụng ngay không cần tải lại."
+             : "Chỉ cài các tệp Android khớp phiên bản và SHA256. Gói Windows sẽ bị từ chối."))
+       : action.equals("restore") ? "Tạm gỡ bản Việt hoá: đối chiếu toàn bộ tệp game với bảng kê gốc ss_and.mani (MD5), đưa game về bản gốc chuẩn Yostar và dọn bộ nhớ tạm cập nhật (Temporary_Store) để tránh lỗi Patch file verification failed."
        : "Đọc nhật ký và phục hồi thao tác bị ngắt. Không dùng backup của thiết bị khác.";
      dialogBuilder()
        .setTitle(title)
@@ -643,7 +652,7 @@ public final class MainActivity extends Activity implements LauncherService.List
    }
    if (!hasId) {
     navigateWeb("adb");
-    showMessage("Cần ghép đôi Local ADB 1 lần", "Để đóng Stella Sora và khôi phục dữ liệu gốc an toàn, hãy ghép đôi Local ADB trên máy (chỉ làm 1 lần duy nhất).", false);
+    showMessage("Cần ghép đôi Local ADB 1 lần", "Để đóng Stella Sora và Tạm gỡ VH an toàn, hãy ghép đôi Local ADB trên máy (chỉ làm 1 lần duy nhất).", false);
     return;
    }
   }

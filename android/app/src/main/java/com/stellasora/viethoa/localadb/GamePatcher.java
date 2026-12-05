@@ -869,6 +869,224 @@ final class GamePatcher {
   } catch (Exception ignored) {}
  }
 
+ static JSONObject emptyPayloadCacheState() {
+  return Store.obj(
+    "ready", false,
+    "cachedBytes", 0L,
+    "totalDownloadBytes", 0L,
+    "missingBytes", 0L,
+    "cachedCount", 0,
+    "totalCount", 0,
+    "hasPartial", false,
+    "variant", "",
+    "version", "",
+    "manifestSha256", ""
+  );
+ }
+
+ private static boolean hasPartialBlob(File cacheDir, String expectedSha) {
+  if (cacheDir == null || expectedSha == null) return false;
+  String norm = expectedSha.toLowerCase(Locale.ROOT);
+  if (!norm.matches("[0-9a-f]{64}")) return false;
+  try {
+   if (!cacheDir.isDirectory() || Files.isSymbolicLink(cacheDir.toPath())) return false;
+   File part = new File(cacheDir, norm + ".bin." + norm.substring(0, 12) + ".part");
+   return part.isFile() && !Files.isSymbolicLink(part.toPath()) && part.length() > 0L;
+  } catch (Exception ignored) {
+   return false;
+  }
+ }
+
+ /** Pure-JVM inspect of payload_cache readiness for a validated Android manifest (no ADB needed). */
+ static JSONObject inspectPayloadCacheInDir(File cacheDir, JSONObject manifest) {
+  if (manifest == null) return emptyPayloadCacheState();
+  long totalBytes = 0L;
+  long cachedBytes = 0L;
+  int totalCount = 0;
+  int cachedCount = 0;
+  boolean hasPartial = false;
+  Set<String> seenShas = new HashSet<>();
+
+  JSONObject pZip = manifest.optJSONObject("package_zip");
+  if (pZip != null) {
+   long sz = pZip.optLong("size", 0L);
+   String sha = pZip.optString("sha256", "").toLowerCase(Locale.ROOT);
+   if (sz > 0L && sha.matches("[0-9a-f]{64}") && seenShas.add(sha)) {
+    totalCount++;
+    totalBytes += sz;
+    if (hasCachedBlobOfSize(cacheDir, sha, sz)) {
+     cachedCount++;
+     cachedBytes += sz;
+    } else if (hasPartialBlob(cacheDir, sha)) {
+     hasPartial = true;
+    }
+   }
+  }
+  JSONArray files = manifest.optJSONArray("files");
+  if (files != null) {
+   for (int i = 0; i < files.length(); i++) {
+    JSONObject f = files.optJSONObject(i);
+    if (f == null) continue;
+    String path = f.optString("path", "");
+    if (pZip != null && path.startsWith("Persistent_Store/AssetBundles/")) continue;
+    long sz = f.optLong("size", 0L);
+    String sha = f.optString("sha256", "").toLowerCase(Locale.ROOT);
+    if (sz > 0L && sha.matches("[0-9a-f]{64}") && seenShas.add(sha)) {
+     totalCount++;
+     totalBytes += sz;
+     if (hasCachedBlobOfSize(cacheDir, sha, sz)) {
+      cachedCount++;
+      cachedBytes += sz;
+     } else if (hasPartialBlob(cacheDir, sha)) {
+      hasPartial = true;
+     }
+    }
+   }
+  }
+  long missingBytes = Math.max(0L, totalBytes - cachedBytes);
+  boolean ready = totalCount > 0 && cachedCount == totalCount;
+  return Store.obj(
+    "ready", ready,
+    "cachedBytes", cachedBytes,
+    "totalDownloadBytes", totalBytes,
+    "missingBytes", missingBytes,
+    "cachedCount", cachedCount,
+    "totalCount", totalCount,
+    "hasPartial", hasPartial,
+    "variant", Store.normalizeVariant(manifest.optString("translation_variant", "default")),
+    "version", manifest.optString("version", ""),
+    "manifestSha256", manifest.optString("manifest_sha256", "")
+  );
+ }
+
+ static JSONObject inspectPayloadCache(Context context, JSONObject manifest) {
+  if (context == null || manifest == null) return emptyPayloadCacheState();
+  try {
+   File ext = context.getExternalFilesDir(null);
+   if (ext == null || Files.isSymbolicLink(ext.toPath())) return emptyPayloadCacheState();
+   File cacheDir = new File(ext, "payload_cache");
+   return inspectPayloadCacheInDir(cacheDir, manifest);
+  } catch (Exception ignored) {
+   return emptyPayloadCacheState();
+  }
+ }
+
+ private static File ensureOwnExternalDirLocal(Context context, String subDir) throws IOException {
+  File base = context.getExternalFilesDir(null);
+  if (base == null) throw new IOException("Chưa truy cập được bộ nhớ ngoài của ứng dụng.");
+  if (Files.isSymbolicLink(base.toPath())) throw new IOException("Vùng lưu tạm hoặc backup có liên kết.");
+  File dir = Store.external(context, subDir);
+  Path basePath = base.getCanonicalFile().toPath();
+  for (Path cur = dir.toPath(); cur != null && !cur.equals(basePath); cur = cur.getParent()) {
+   if (Files.exists(cur, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(cur)) {
+    throw new IOException("Vùng lưu tạm hoặc backup có liên kết.");
+   }
+  }
+  return dir;
+ }
+
+ /**
+  * Pre-downloads all package blobs for the selected translation variant into {@code payload_cache/}
+  * without requiring Wi-Fi or Local ADB. Users on weak Wi-Fi can preload over 4G/5G first, then
+  * switch to Wi-Fi only for the offline Local ADB install step.
+  */
+ JSONObject preload(ChannelClient channel, JSONObject prefetchedManifest) throws Exception {
+  deadline = SystemClock.elapsedRealtime() + 5400000L;
+  JSONObject manifest = prefetchedManifest != null ? prefetchedManifest : channel.androidManifest(channel.freshRelease());
+  channel.saveCachedManifest(manifest);
+  String manifestVariant = Store.normalizeVariant(manifest.optString("translation_variant", "default"));
+  activeCacheShas = collectManifestCacheShas(manifest);
+  File cacheDir = ensureOwnExternalDirLocal(context, "payload_cache");
+  prunePayloadCache(cacheDir, activeCacheShas, PAYLOAD_CACHE_MAX_RECENT_BINS, System.currentTimeMillis());
+
+  JSONObject preState = inspectPayloadCacheInDir(cacheDir, manifest);
+  long missingBytes = preState.optLong("missingBytes", 0L);
+  long requiredFree = missingBytes + 16777216L;
+  if (new StatFs(cacheDir.getAbsolutePath()).getAvailableBytes() < requiredFree) {
+   throw new IOException("Không đủ bộ nhớ để tải và kiểm tra gói Android.");
+  }
+
+  List<JSONObject> jobs = new ArrayList<>();
+  JSONObject packageZip = manifest.optJSONObject("package_zip");
+  if (packageZip != null) {
+   jobs.add(Store.obj(
+     "label", "AssetBundles",
+     "url", packageZip.getString("url"),
+     "size", packageZip.getLong("size"),
+     "sha256", packageZip.getString("sha256").toLowerCase(Locale.ROOT)
+   ));
+  }
+  JSONArray files = manifest.getJSONArray("files");
+  for (int i = 0; i < files.length(); i++) {
+   JSONObject f = files.getJSONObject(i);
+   String fPath = relative(f.getString("path"));
+   if (packageZip != null && fPath.startsWith("Persistent_Store/AssetBundles/")) continue;
+   jobs.add(Store.obj(
+     "label", new File(fPath).getName(),
+     "url", f.getString("url"),
+     "size", f.getLong("size"),
+     "sha256", f.getString("sha256").toLowerCase(Locale.ROOT)
+   ));
+  }
+
+  long totalBytes = 0L;
+  for (JSONObject job : jobs) totalBytes += Math.max(0L, job.getLong("size"));
+  long doneBefore = 0L;
+  long downloadedBytes = 0L;
+  long reusedBytes = 0L;
+
+  step("Đang chuẩn bị tải sẵn gói " + Store.variantShortLabel(manifestVariant) + " (" + DownloadNetworkRouter.formatBytes(totalBytes) + ")…", 2);
+  for (int i = 0; i < jobs.size(); i++) {
+   JSONObject job = jobs.get(i);
+   String label = job.getString("label");
+   String url = job.getString("url");
+   long sz = job.getLong("size");
+   String normSha = job.getString("sha256");
+   File cached = new File(cacheDir, normSha + ".bin");
+   if (Files.exists(cached.toPath(), LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(cached.toPath())) {
+    deleteTree(cached);
+   }
+   if (cached.isFile() && cached.length() == sz && Store.hash(cached).equalsIgnoreCase(normSha)) {
+    cached.setLastModified(System.currentTimeMillis());
+    reusedBytes += sz;
+    doneBefore += sz;
+    int pct = totalBytes > 0L ? (int) Math.min(99L, (doneBefore * 100L) / totalBytes) : 99;
+    step("Đã có sẵn " + label + " (" + DownloadNetworkRouter.formatBytes(sz) + ")", pct);
+    continue;
+   }
+   if (cached.exists()) deleteTree(cached);
+   final long baseBytes = doneBefore;
+   final long grandTotal = Math.max(1L, totalBytes);
+   final int fileIdx = i + 1;
+   final int fileCount = jobs.size();
+   ChannelClient.download(context, url, cached, sz, normSha, (text, pct) -> {
+    if (SystemClock.elapsedRealtime() > deadline) throw new IllegalStateException("Tải quá thời hạn.");
+    long approx = baseBytes + (sz * Math.max(0, Math.min(100, pct)) / 100L);
+    int overall = (int) Math.max(2L, Math.min(99L, (approx * 100L) / grandTotal));
+    if (progress != null) progress.update("[" + fileIdx + "/" + fileCount + "] " + label + " · " + text, overall);
+   });
+   if (!cached.isFile() || cached.length() != sz || !Store.hash(cached).equalsIgnoreCase(normSha)) {
+    deleteTree(cached);
+    throw new IOException("Tệp tải về không khớp kích thước hoặc SHA256: " + label);
+   }
+   cached.setLastModified(System.currentTimeMillis());
+   downloadedBytes += sz;
+   doneBefore += sz;
+  }
+  prunePayloadCache(cacheDir, activeCacheShas, PAYLOAD_CACHE_MAX_RECENT_BINS, System.currentTimeMillis());
+  step("Đã tải sẵn 100% gói " + Store.variantShortLabel(manifestVariant) + " vào máy.", 100);
+  return Store.obj(
+    "ready", true,
+    "version", manifest.optString("version", ""),
+    "variant", manifestVariant,
+    "manifestSha256", manifest.optString("manifest_sha256", ""),
+    "totalBytes", totalBytes,
+    "downloadedBytes", downloadedBytes,
+    "reusedBytes", reusedBytes,
+    "filesCount", jobs.size()
+  );
+ }
+
  private File downloadOrReuseCached(String url, File stageDest, long expectedSize, String expectedSha, ChannelClient.Progress cb) throws Exception {
   String normSha = expectedSha == null ? "" : expectedSha.trim().toLowerCase(Locale.ROOT);
   if (!normSha.matches("[0-9a-f]{64}")) {
@@ -881,12 +1099,12 @@ final class GamePatcher {
   if (cached.exists()) {
    if (cached.isFile() && cached.length() == expectedSize && Store.hash(cached).equalsIgnoreCase(normSha)) {
     cached.setLastModified(System.currentTimeMillis());
-    if (cb != null) cb.update("Đã tái sử dụng bộ nhớ đệm (" + expectedSize + " byte)", 100);
+    if (cb != null) cb.update("Đã dùng gói tải sẵn (" + DownloadNetworkRouter.formatBytes(expectedSize) + ")", 100);
     return cached;
    }
    deleteTree(cached);
   }
-  ChannelClient.download(url, cached, expectedSize, normSha, cb);
+  ChannelClient.download(context, url, cached, expectedSize, normSha, cb);
   ownExternalPath(cached);
   if (!cached.isFile() || cached.length() != expectedSize || !Store.hash(cached).equalsIgnoreCase(normSha)) {
    deleteTree(cached);
@@ -908,7 +1126,20 @@ final class GamePatcher {
   closedAndVersion();
   if (pending()) throw new IOException("Có nhật ký chưa hoàn tất. Hãy chọn Phục hồi thao tác trước.");
   cleanStaleStaging();
-  JSONObject manifest = prefetchedManifest != null ? prefetchedManifest : channel.androidManifest(channel.freshRelease());
+  JSONObject manifest = prefetchedManifest;
+  if (manifest == null) {
+   try {
+    manifest = channel.androidManifest(channel.freshRelease());
+   } catch (Exception netErr) {
+    JSONObject cachedOffline = channel.loadCachedManifest();
+    if (cachedOffline != null && inspectPayloadCache(context, cachedOffline).optBoolean("ready", false)) {
+     DiagnosticLog.log(context, "install", "Wi-Fi không tải được bảng kê trực tuyến; dùng gói đã tải sẵn ngoại tuyến trong máy.");
+     manifest = cachedOffline;
+    } else {
+     throw netErr;
+    }
+   }
+  }
   VersionCompatibility.Diagnosis diag = VersionCompatibility.diagnose(
     manifest.optString("client_game_version"), manifest.optString("resource_version"),
     target.optString("gameVersion"), target.optString("resourceVersion"));
@@ -1925,7 +2156,7 @@ final class GamePatcher {
     pruneHistory(binding, null);
     OfficialAndroidClient.clearGuardAlertAfterRestore(context);
     return Store.obj("replaced", 0, "alreadyOfficial", 0, "deleted", 0, "cleanedTempFiles", cleaned,
-      "message", "Đã khôi phục tệp theo biên bản cũ và dọn " + cleaned + " tệp tạm.");
+      "message", "Đã Tạm gỡ VH theo biên bản cũ và dọn " + cleaned + " tệp tạm.");
    }
 
    String localResVer = localManifest.headers.getOrDefault("RES_VER", target.optString("resourceVersion", ""));
@@ -2140,7 +2371,7 @@ final class GamePatcher {
    }
 
    DiagnosticLog.log(context, "restore",
-     "Kế hoạch khôi phục gốc Android (RES " + localResVer + "): thay " + (fromBackup + fromCdn)
+     "Kế hoạch Tạm gỡ VH Android (RES " + localResVer + "): thay " + (fromBackup + fromCdn)
        + " tệp (backup MD5 chuẩn=" + fromBackup + ", Yostar CDN=" + fromCdn
        + "), giữ nguyên " + alreadyOfficial + " tệp đã chuẩn, xoá " + (todo.size() - fromBackup - fromCdn) + " tệp Việt hoá riêng.");
 
@@ -2165,7 +2396,7 @@ final class GamePatcher {
       applyOfficialTargetAtomic(id, t, rb);
       applied.add(t);
       rollbackCopies.add(rb);
-      step("Đang khôi phục bản gốc (" + (i + 1) + "/" + todo.size() + "): " + t.name, 65 + (25 * (i + 1) / Math.max(1, todo.size())));
+      step("Đang Tạm gỡ VH (" + (i + 1) + "/" + todo.size() + "): " + t.name, 65 + (25 * (i + 1) / Math.max(1, todo.size())));
      }
 
      // Final batch MD5 readback verification across ALL replaced files
@@ -2180,7 +2411,7 @@ final class GamePatcher {
       }
      }
      if (!checkPaths.isEmpty()) {
-      step("Đang xác minh MD5 toàn bộ tệp sau khôi phục...", 92);
+      step("Đang xác minh MD5 toàn bộ tệp sau khi Tạm gỡ VH...", 92);
       List<DeviceMd5State> finalStates = batchMd5States(checkPaths, checkSizes);
       for (int i = 0; i < replacedList.size(); i++) {
        OfficialTarget t = replacedList.get(i);
@@ -2265,7 +2496,7 @@ final class GamePatcher {
 
    int replacedCount = fromBackup + fromCdn;
    int deletedCount = todo.size() - replacedCount;
-   String summaryMsg = "Đã khôi phục dữ liệu gốc chuẩn MD5 (RES " + localResVer + "): thay " + replacedCount
+   String summaryMsg = "Đã Tạm gỡ VH — đưa game về bản gốc chuẩn MD5 (RES " + localResVer + "): thay " + replacedCount
      + " tệp (" + fromCdn + " tải từ Yostar, " + fromBackup + " từ backup chuẩn), giữ " + alreadyOfficial
      + " tệp đã gốc" + (deletedCount > 0 ? ", gỡ " + deletedCount + " tệp thừa/Việt hoá" : "")
      + (fvSynced > 0 ? ", đồng bộ " + fvSynced + " mục file_versions.dat" : "")
@@ -2273,7 +2504,7 @@ final class GamePatcher {
      + (cleanedTemp > 0 ? ", dọn " + cleanedTemp + " tệp tạm cập nhật" : "")
      + (cleanedOrphans > 0 ? ", dọn " + cleanedOrphans + " bảng kê thừa" : "") + ".";
    DiagnosticLog.log(context, "restore", summaryMsg);
-   step("Đã hoàn tất khôi phục dữ liệu gốc chuẩn MD5.", 100);
+   step("Đã hoàn tất Tạm gỡ VH (đưa game về bản gốc chuẩn MD5).", 100);
    restoreSucceeded = true;
    return Store.obj(
      "replaced", replacedCount,
@@ -2449,7 +2680,7 @@ final class GamePatcher {
   j.remove("pending");
   j.put("state", explicitRestore ? "RESTORED" : "ROLLED_BACK");
   saveJournal(j);
-  step("Đã hoàn tất khôi phục tệp gốc.", 100);
+  step("Đã hoàn tất Tạm gỡ VH (đưa tệp về bản gốc).", 100);
  }
 
  private static void extractZip(File zipFile, File targetDir, Map<String, File> outMap) throws Exception {

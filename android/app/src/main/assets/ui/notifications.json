@@ -3,6 +3,20 @@
   "updated_at": "2026-12-05",
   "announcements": [
     {
+      "id": "NOTIF-057",
+      "date": "2026-12-05",
+      "title": "Bản cập nhật Android v2.2.2: Tải tài nguyên linh hoạt Wi-Fi / 4G·5G & đổi nút Tạm gỡ VH",
+      "type": "release",
+      "content": "Launcher Android v2.2.2 (versionCode 36) tối ưu cho người dùng mạng Wi-Fi yếu và làm rõ thao tác tạm gỡ Việt hoá:\n• Tải sẵn gói tài nguyên không cần Local ADB hay Wi-Fi: bấm \"Tải sẵn\" ngay trên Tổng quan bằng 4G/5G hoặc Wi-Fi (hỗ trợ tải nối tiếp HTTP Range khi mạng yếu); khi cài chỉ cần bật Wi-Fi để Local ADB chép trực tiếp từ máy (0 MB tải mạng).\n• Thêm tuỳ chọn Mạng tải tài nguyên trong Cài đặt (Linh hoạt tự chuyển 4G/5G khi Wi-Fi yếu · Ưu tiên 4G/5G ngay cả khi đang nối Wi-Fi cho Local ADB · Chỉ Wi-Fi).\n• Đổi nút \"Khôi phục gốc\" / \"Khôi phục\" và toàn bộ thông báo liên quan sang \"Tạm gỡ VH\" để dễ hiểu hơn trước mỗi đợt cập nhật game.\n• Mở Launcher Android để tự động cập nhật trực tiếp lên v2.2.2; bản dịch game và PC Launcher v2.2.0 giữ nguyên."
+    },
+    {
+      "id": "NOTIF-056",
+      "date": "2026-12-05",
+      "title": "Bản vá nóng Android v2.2.1: Tự tìm cổng Local ADB khi máy chặn mDNS (HONOR / Android 15)",
+      "type": "release",
+      "content": "Bản vá nóng Launcher Android v2.2.1 (versionCode 35) khắc phục lỗi đã ghép đôi thành công nhưng không tự kết nối được Local ADB (E-ADB-NOT-CONNECTED / lỗi dò mDNS 60 giây) trên HONOR MagicOS, Huawei và Android 15:\n• Bổ sung cơ chế tự quét cổng ADB cục bộ (chỉ trên chính thiết bị) song song với mDNS và tự quét lại ngay khi quay từ Cài đặt về launcher, kèm sửa lỗi fallback resolveService trên Android 14–16.\n• Hiển thị rõ trạng thái đang dò trên Tổng quan và tự mở hộp thoại nhập nhanh 5 số cổng kết nối (không cần nhập lại mã 6 số) nếu máy vẫn chặn dò tự động.\n• Mở Launcher Android để tự động cập nhật trực tiếp lên v2.2.1; bản dịch game và PC Launcher v2.2.0 giữ nguyên."
+    },
+    {
       "id": "NOTIF-055",
       "date": "2026-12-05",
       "title": "Bản cập nhật v2.2.0: Việt hóa Stella Sora 2.2.0 & Chuyển đổi 2 bản dịch (AmeeVH / H2SO4)",

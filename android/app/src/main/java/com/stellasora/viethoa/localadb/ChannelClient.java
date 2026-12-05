@@ -16,9 +16,9 @@ import javax.net.ssl.SSLHandshakeException;
 /** HTTPS-only metadata, explicit Android contracts, and size/hash-bound resumable downloads. */
 final class ChannelClient {
  interface Progress { void update(String text, int percent); }
- static final String USER_AGENT = "StellaSora-Android-LocalADB/2.2.1";
+ static final String USER_AGENT = "StellaSora-Android-LocalADB/2.2.2";
  private static final long RELEASE_CACHE_TTL_MS = 15L * 60L * 1000L;
- private static final int DOWNLOAD_MAX_ATTEMPTS = 4;
+ private static final int DOWNLOAD_MAX_ATTEMPTS = 8;
  private final Context context;
  private final JSONObject config;
  final String repo, branch, variant;
@@ -38,18 +38,26 @@ final class ChannelClient {
  }
 
  private static HttpURLConnection open(String address) throws Exception {
-  return openRequest(address, -1L);
+  return openRequest(address, -1L, null);
+ }
+
+ private static HttpURLConnection open(String address, DownloadNetworkRouter.ConnectionOpener opener) throws Exception {
+  return openRequest(address, -1L, opener);
  }
 
  private static HttpURLConnection openRequest(String address, long rangeOffset) throws Exception {
+  return openRequest(address, rangeOffset, null);
+ }
+
+ private static HttpURLConnection openRequest(String address, long rangeOffset, DownloadNetworkRouter.ConnectionOpener opener) throws Exception {
   URL url = new URL(address);
   for (int redirects = 0; redirects <= 5; redirects++) {
    if (!"https".equals(url.getProtocol()) || url.getUserInfo() != null) {
     throw new IOException("Nguồn tải cần là HTTPS hợp lệ.");
    }
-   HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-   connection.setConnectTimeout(12000);
-   connection.setReadTimeout(rangeOffset >= 0 ? 25000 : 15000);
+   HttpURLConnection connection = opener != null ? opener.open(url) : (HttpURLConnection) url.openConnection();
+   connection.setConnectTimeout(15000);
+   connection.setReadTimeout(rangeOffset >= 0 ? 35000 : 18000);
    connection.setInstanceFollowRedirects(false);
    connection.setUseCaches(false);
    connection.setRequestProperty("User-Agent", USER_AGENT);
@@ -95,7 +103,11 @@ final class ChannelClient {
  }
 
  private static byte[] bytes(String url, long size, String digest) throws Exception {
-  HttpURLConnection con = open(url);
+  return bytes(url, size, digest, null);
+ }
+
+ private static byte[] bytes(String url, long size, String digest, DownloadNetworkRouter.ConnectionOpener opener) throws Exception {
+  HttpURLConnection con = open(url, opener);
   try (InputStream in = con.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
    long deadline = SystemClock.elapsedRealtime() + 60000;
    byte[] b = new byte[32768];
@@ -118,7 +130,11 @@ final class ChannelClient {
  }
 
  static JSONObject json(String url) throws Exception {
-  String raw = new String(bytes(url, -1, null), StandardCharsets.UTF_8);
+  return json(url, null);
+ }
+
+ static JSONObject json(String url, DownloadNetworkRouter.ConnectionOpener opener) throws Exception {
+  String raw = new String(bytes(url, -1, null, opener), StandardCharsets.UTF_8);
   String trimmed = raw.trim();
   String lowHead = trimmed.length() > 64 ? trimmed.substring(0, 64).toLowerCase(Locale.ROOT) : trimmed.toLowerCase(Locale.ROOT);
   if (lowHead.startsWith("<!doctype html") || lowHead.startsWith("<html")) {
@@ -131,10 +147,45 @@ final class ChannelClient {
   return r != null && !r.optBoolean("draft") && !r.optBoolean("prerelease") && r.has("assets") && !r.optString("tag_name").isEmpty();
  }
 
+ private DownloadNetworkRouter.Session openMetadataSession(boolean forceCellularFallback) throws Exception {
+  String mode = context != null ? Store.downloadNetwork(context) : "auto";
+  return DownloadNetworkRouter.open(context, mode, false, forceCellularFallback);
+ }
+
+ private JSONObject fetchJsonWithRouting(String url) throws Exception {
+  try (DownloadNetworkRouter.Session s = openMetadataSession(false)) {
+   return json(url, s.opener);
+  } catch (Exception first) {
+   String mode = context != null ? Store.downloadNetwork(context) : "auto";
+   if (context != null && "auto".equals(mode) && ErrorReport.isWifiConnected(context)
+     && DownloadNetworkRouter.isTransientOrWeakNetworkError(first)) {
+    try (DownloadNetworkRouter.Session cel = openMetadataSession(true)) {
+     if (cel.cellularBound) return json(url, cel.opener);
+    } catch (Exception ignored) {}
+   }
+   throw first;
+  }
+ }
+
+ private byte[] fetchBytesWithRouting(String url, long size, String digest) throws Exception {
+  try (DownloadNetworkRouter.Session s = openMetadataSession(false)) {
+   return bytes(url, size, digest, s.opener);
+  } catch (Exception first) {
+   String mode = context != null ? Store.downloadNetwork(context) : "auto";
+   if (context != null && "auto".equals(mode) && ErrorReport.isWifiConnected(context)
+     && DownloadNetworkRouter.isTransientOrWeakNetworkError(first)) {
+    try (DownloadNetworkRouter.Session cel = openMetadataSession(true)) {
+     if (cel.cellularBound) return bytes(url, size, digest, cel.opener);
+    } catch (Exception ignored) {}
+   }
+   throw first;
+  }
+ }
+
  JSONObject freshRelease() throws Exception {
   File relCache = Store.internal(context, "cache/rel_" + Store.digest(repo + "/" + branch) + ".json");
   try {
-   JSONObject r = json("https://api.github.com/repos/" + repo + "/releases/latest");
+   JSONObject r = fetchJsonWithRouting("https://api.github.com/repos/" + repo + "/releases/latest");
    if (!validReleaseObject(r)) throw new IOException("Bản phát hành chưa hợp lệ.");
    try {
     Store.write(relCache, Store.obj("cachedAt", System.currentTimeMillis(), "release", r));
@@ -178,11 +229,49 @@ final class ChannelClient {
  private JSONObject assetJson(JSONObject a) throws Exception {
   String digest = a.optString("digest");
   if (!digest.matches("sha256:[0-9a-fA-F]{64}")) throw new IOException("Metadata Android chưa có SHA256 được công bố.");
-  return new JSONObject(new String(bytes(a.getString("browser_download_url"), a.getLong("size"), digest.substring(7).toLowerCase(Locale.ROOT)), StandardCharsets.UTF_8));
+  return new JSONObject(new String(fetchBytesWithRouting(a.getString("browser_download_url"), a.getLong("size"), digest.substring(7).toLowerCase(Locale.ROOT)), StandardCharsets.UTF_8));
  }
 
  boolean hasAndroidManifest(JSONObject r) throws Exception {
   return findManifestAsset(r, variant) != null;
+ }
+
+ private File manifestCacheFile() throws Exception {
+  String key = Store.digest(repo + "/" + branch + "/" + variant);
+  return Store.internal(context, "cache/manifest_" + key + ".json");
+ }
+
+ void saveCachedManifest(JSONObject manifest) {
+  if (context == null || manifest == null) return;
+  try {
+   Store.write(manifestCacheFile(), Store.obj(
+     "cachedAt", System.currentTimeMillis(),
+     "repo", repo,
+     "branch", branch,
+     "variant", variant,
+     "manifest", manifest
+   ));
+  } catch (Exception ignored) {}
+ }
+
+ JSONObject loadCachedManifest() {
+  if (context == null) return null;
+  try {
+   File f = manifestCacheFile();
+   if (!f.isFile()) return null;
+   JSONObject wrap = Store.read(f);
+   if (!repo.equals(wrap.optString("repo")) || !branch.equals(wrap.optString("branch"))
+     || !variant.equals(Store.normalizeVariant(wrap.optString("variant", "default")))) {
+    return null;
+   }
+   JSONObject raw = wrap.optJSONObject("manifest");
+   if (raw == null) return null;
+   JSONObject validated = validateManifest(raw);
+   validated.put("translation_variant", variant);
+   return validated;
+  } catch (Exception ignored) {
+   return null;
+  }
  }
 
  JSONObject androidManifest(JSONObject r) throws Exception {
@@ -198,7 +287,9 @@ final class ChannelClient {
   if (!raw.has("translation_variant")) {
    validated.put("translation_variant", variant);
   }
-  return alignAssetUrls(r, validated);
+  JSONObject aligned = alignAssetUrls(r, validated);
+  saveCachedManifest(aligned);
+  return aligned;
  }
 
  /** The manifest may name a URL from an older release for a file whose size and SHA256 match an asset published in THIS release. Prefer the asset of this release. */
@@ -319,12 +410,31 @@ final class ChannelClient {
   return res;
  }
 
+ private boolean applyOfflineCachedManifest(JSONObject out, boolean setOfflineReleaseStatus) throws JSONException {
+  JSONObject cachedOffline = loadCachedManifest();
+  if (cachedOffline != null && GamePatcher.inspectPayloadCache(context, cachedOffline).optBoolean("ready", false)) {
+   String mVar = Store.normalizeVariant(cachedOffline.optString("translation_variant", variant));
+   out.put("manifest", cachedOffline);
+   out.put("manifestStatus", "cached");
+   out.put("translationVersion", cachedOffline.optString("version", ""));
+   out.put("manifestVariant", mVar);
+   out.put("manifestSha256", cachedOffline.optString("manifest_sha256", ""));
+   if (setOfflineReleaseStatus) out.put("releaseStatus", "offline_cache");
+   out.remove("errorCode");
+   out.remove("errorStage");
+   out.remove("errorRaw");
+   out.put("message", "Đang dùng gói đã tải sẵn (" + Store.variantShortLabel(mVar) + ") — sẵn sàng cài không cần mạng.");
+   return true;
+  }
+  return false;
+ }
+
  JSONObject sync() throws Exception {
   JSONObject out = Store.obj("repo", repo, "branch", branch, "translationVariant", variant, "announcementStatus", "error", "manifestStatus", "unavailable");
   String key = Store.digest(repo + "/" + branch);
   File cached = Store.internal(context, "cache/ann_" + key + ".json");
   try {
-   JSONObject news = json("https://raw.githubusercontent.com/" + repo + "/" + URLEncoder.encode(branch, "UTF-8") + "/launcher/notifications.json");
+   JSONObject news = fetchJsonWithRouting("https://raw.githubusercontent.com/" + repo + "/" + URLEncoder.encode(branch, "UTF-8") + "/launcher/notifications.json");
    JSONArray announcements = news.getJSONArray("announcements");
    out.put("notifications", announcements);
    out.put("announcementStatus", "online");
@@ -383,20 +493,24 @@ final class ChannelClient {
      out.put("message", "Đã đọc gói Android (" + Store.variantShortLabel(mVar) + ") được kê khai.");
     }
    } catch (Exception e) {
-    String code = ErrorReport.classify(e);
-    out.put("manifestStatus", "unavailable");
-    out.put("errorCode", code);
-    out.put("errorStage", "manifest");
-    out.put("errorRaw", Store.cleanError(e));
-    out.put("message", ErrorCatalog.lookup(code).title + " [" + code + "]");
+    if (!applyOfflineCachedManifest(out, false)) {
+     String code = ErrorReport.classify(e);
+     out.put("manifestStatus", "unavailable");
+     out.put("errorCode", code);
+     out.put("errorStage", "manifest");
+     out.put("errorRaw", Store.cleanError(e));
+     out.put("message", ErrorCatalog.lookup(code).title + " [" + code + "]");
+    }
    }
   } catch (Exception e) {
-   String code = ErrorReport.classify(e);
-   out.put("releaseStatus", "error");
-   out.put("errorCode", code);
-   out.put("errorStage", "release");
-   out.put("errorRaw", Store.cleanError(e));
-   out.put("message", "Chưa đọc được bản phát hành — " + ErrorCatalog.lookup(code).title + " [" + code + "]");
+   if (!applyOfflineCachedManifest(out, true)) {
+    String code = ErrorReport.classify(e);
+    out.put("releaseStatus", "error");
+    out.put("errorCode", code);
+    out.put("errorStage", "release");
+    out.put("errorRaw", Store.cleanError(e));
+    out.put("message", "Chưa đọc được bản phát hành — " + ErrorCatalog.lookup(code).title + " [" + code + "]");
+   }
   }
   return out;
  }
@@ -422,17 +536,12 @@ final class ChannelClient {
  }
 
  private static boolean isTransientDownloadError(Throwable e) {
-  for (Throwable t = e; t != null; t = t.getCause()) {
-   if (t instanceof StellaException) return false;
-   if (t instanceof SocketTimeoutException || t instanceof SocketException || t instanceof EOFException) return true;
-   if (t instanceof SSLException && !(t instanceof SSLHandshakeException)) return true;
-  }
-  return false;
+  return DownloadNetworkRouter.isTransientOrWeakNetworkError(e);
  }
 
  private static void sleepBackoff(int attempt) throws IOException {
   try {
-   Thread.sleep(1200L * attempt);
+   Thread.sleep(Math.min(6000L, 1200L * attempt));
   } catch (InterruptedException ie) {
    Thread.currentThread().interrupt();
    throw new IOException("Đã dừng tải tệp.", ie);
@@ -451,13 +560,17 @@ final class ChannelClient {
  }
 
  static void download(String url, File destination, long size, String digest, Progress progress) throws Exception {
+  download(null, url, destination, size, digest, progress);
+ }
+
+ static void download(Context context, String url, File destination, long size, String digest, Progress progress) throws Exception {
   String shown = ErrorReport.safeUrl(url), name = nameOf(url);
   if (size < 0 || size > 1073741824L || digest == null || !digest.matches("[0-9a-fA-F]{64}")) {
    throw new StellaException("E-DL-PARAM", "Thông tin tải không hợp lệ (" + name + ").", null, "url", shown, "expectedSize", size);
   }
   String normDigest = digest.toLowerCase(Locale.ROOT);
   if (destination.isFile() && destination.length() == size && Store.hash(destination).equalsIgnoreCase(normDigest)) {
-   if (progress != null) progress.update("Đã xác minh tệp có sẵn (" + size + " byte)", 100);
+   if (progress != null) progress.update("Đã xác minh tệp có sẵn (" + DownloadNetworkRouter.formatBytes(size) + ")", 100);
    return;
   }
   File parent = destination.getParentFile();
@@ -472,20 +585,28 @@ final class ChannelClient {
    } else if (existingLen == size) {
     if (Store.hash(part).equalsIgnoreCase(normDigest)) {
      promotePartToDestination(part, destination, name);
-     if (progress != null) progress.update("Đã tải " + size + " / " + size + " byte", 100);
+     if (progress != null) progress.update("Đã tải " + DownloadNetworkRouter.formatBytes(size) + " / " + DownloadNetworkRouter.formatBytes(size), 100);
      return;
     }
     part.delete();
    }
   }
-  long deadline = SystemClock.elapsedRealtime() + 1200000L;
+  String netMode = context != null ? Store.downloadNetwork(context) : "auto";
+  boolean useCellularFallback = false;
+  boolean cellularUnavailable = false;
+  long deadline = SystemClock.elapsedRealtime() + 1800000L;
   Exception lastTransient = null;
   for (int attempt = 1; attempt <= DOWNLOAD_MAX_ATTEMPTS; attempt++) {
    long offset = (part.isFile() && part.length() > 0 && part.length() < size) ? part.length() : 0L;
    if (offset == 0L && part.exists()) part.delete();
    HttpURLConnection con = null;
-   try {
-    con = openRequest(url, offset);
+   try (DownloadNetworkRouter.Session route = DownloadNetworkRouter.open(context, netMode, true, useCellularFallback)) {
+    if (useCellularFallback && !route.cellularBound) {
+     cellularUnavailable = true;
+     useCellularFallback = false;
+    }
+    String routeTag = route.routeLabel;
+    con = openRequest(url, offset, route.opener);
     int code = con.getResponseCode();
     String servedHost = con.getURL().getHost();
     if (code == 416) {
@@ -522,6 +643,7 @@ final class ChannelClient {
      throw new StellaException("E-DL-OVERSIZE", "Tệp trên máy chủ lớn hơn kích thước đã công bố (" + name + ").", null, "url", shown, "servedFrom", servedHost, "expectedSize", size, "receivedBytesWhenStopped", offset, "contentLength", contentLength);
     }
     long count = append ? offset : 0L;
+    String sizePretty = DownloadNetworkRouter.formatBytes(size);
     try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(part, append)) {
      byte[] b = new byte[131072];
      int n;
@@ -540,7 +662,9 @@ final class ChannelClient {
         try { out.getFD().sync(); } catch (IOException ignored) {}
         throw new StellaException("E-DL-TIMEOUT", "Tải quá thời hạn (" + name + ").", null, "url", shown, "expectedSize", size, "receivedBytes", count);
        }
-       if (progress != null) progress.update("Đang tải " + count + " / " + size + " byte", size > 0 ? (int) (100L * count / size) : 100);
+       if (progress != null) {
+        progress.update("Đang tải (" + routeTag + ") " + DownloadNetworkRouter.formatBytes(count) + " / " + sizePretty, size > 0 ? (int) (100L * count / size) : 100);
+       }
       }
      } finally {
       try { out.flush(); out.getFD().sync(); } catch (IOException ignored) {}
@@ -553,11 +677,15 @@ final class ChannelClient {
      }
      lastTransient = new EOFException("Luồng tải bị ngắt sớm (" + count + "/" + size + " byte).");
      if (attempt < DOWNLOAD_MAX_ATTEMPTS) {
-      if (progress != null) progress.update("Mạng gián đoạn, đang nối lại (" + (attempt + 1) + "/" + DOWNLOAD_MAX_ATTEMPTS + ")…", size > 0 ? (int) (100L * count / size) : 0);
+      if (context != null && "auto".equals(netMode) && !useCellularFallback && !cellularUnavailable && ErrorReport.isWifiConnected(context)) {
+       useCellularFallback = true;
+       DiagnosticLog.log(context, "download", "Đường truyền Wi-Fi gián đoạn khi tải " + name + "; thử chuyển tải tiếp qua 4G/5G.");
+      }
+      if (progress != null) progress.update("Mạng yếu/gián đoạn, đang nối lại (" + (attempt + 1) + "/" + DOWNLOAD_MAX_ATTEMPTS + ")…", size > 0 ? (int) (100L * count / size) : 0);
       sleepBackoff(attempt);
       continue;
      }
-     throw new StellaException("E-DL-VERIFY", "Tải bị ngắt giữa chừng sau " + DOWNLOAD_MAX_ATTEMPTS + " lần thử (" + name + ": đã lưu " + count + " / " + size + " byte, bấm thử lại để tải tiếp).", lastTransient, "url", shown, "servedFrom", servedHost, "contentLength", contentLength, "expectedSize", size, "receivedBytes", count, "sizeMatches", false, "expectedSha256", normDigest);
+     throw new StellaException("E-DL-VERIFY", "Tải bị ngắt giữa chừng sau " + DOWNLOAD_MAX_ATTEMPTS + " lần thử (" + name + ": đã lưu " + DownloadNetworkRouter.formatBytes(count) + " / " + sizePretty + ", bấm thử lại để tải tiếp).", lastTransient, "url", shown, "servedFrom", servedHost, "contentLength", contentLength, "expectedSize", size, "receivedBytes", count, "sizeMatches", false, "expectedSha256", normDigest);
     }
     String actual = Store.hash(part);
     boolean hashOk = actual.equalsIgnoreCase(normDigest);
@@ -566,14 +694,21 @@ final class ChannelClient {
      throw new StellaException("E-DL-VERIFY", "Tệp tải về không đúng kích thước hoặc SHA256 (" + name + ": nhận " + count + " byte, cần " + size + " byte).", null, "url", shown, "servedFrom", servedHost, "contentLength", contentLength, "expectedSize", size, "receivedBytes", count, "sizeMatches", true, "expectedSha256", normDigest, "actualSha256", actual, "hashMatches", false);
     }
     promotePartToDestination(part, destination, name);
-    if (progress != null) progress.update("Đã tải " + size + " / " + size + " byte", 100);
+    if (progress != null) progress.update("Đã tải xong (" + routeTag + ") " + sizePretty, 100);
     return;
    } catch (Exception e) {
-    if (e instanceof StellaException || e instanceof IllegalStateException) {
+    if (e instanceof StellaException && !isTransientDownloadError(e)) {
+     throw e;
+    }
+    if (e instanceof IllegalStateException) {
      throw e;
     }
     if (isTransientDownloadError(e) && attempt < DOWNLOAD_MAX_ATTEMPTS) {
      lastTransient = e;
+     if (context != null && "auto".equals(netMode) && !useCellularFallback && !cellularUnavailable && ErrorReport.isWifiConnected(context)) {
+      useCellularFallback = true;
+      DiagnosticLog.log(context, "download", "Lỗi đường truyền Wi-Fi khi tải " + name + "; chuyển tải tiếp qua 4G/5G.");
+     }
      long saved = part.isFile() ? part.length() : 0L;
      if (progress != null) progress.update("Mạng gián đoạn, đang nối lại (" + (attempt + 1) + "/" + DOWNLOAD_MAX_ATTEMPTS + ")…", size > 0 ? (int) (100L * saved / size) : 0);
      sleepBackoff(attempt);
