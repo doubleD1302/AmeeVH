@@ -19,6 +19,23 @@ public final class LauncherService extends Service {
  private static volatile LauncherService live;
  private static WeakReference<Listener> listener = new WeakReference<>(null);
  private static final ExecutorService probeExecutor = Executors.newSingleThreadExecutor();
+ private final long bootId = SystemClock.elapsedRealtimeNanos();
+
+ static long liveBootId() {
+  LauncherService s = live;
+  return s == null ? 0L : s.bootId;
+ }
+
+ static void onActivityResumed(Context c) {
+  LauncherService s = live;
+  if (s != null) {
+   s.main.post(() -> {
+    if (!s.destroying && s.quickActive && !s.awaitingCode && !s.busy.get() && (s.adb == null || !s.adb.verified)) {
+     s.triggerLocalConnectScan(s.generation, "resume");
+    }
+   });
+  }
+ }
 
  static void listen(Listener l) { listener = new WeakReference<>(l); }
  static void unlisten(Listener l) {
@@ -83,6 +100,8 @@ public final class LauncherService extends Service {
  private final Handler main = new Handler(Looper.getMainLooper());
  private final ExecutorService worker = Executors.newSingleThreadExecutor();
  private final AtomicBoolean busy = new AtomicBoolean();
+ private final AtomicBoolean localScanRunning = new AtomicBoolean();
+ private volatile long lastLocalScanAt;
  private volatile boolean mutating;
  private volatile boolean destroying;
  private AdbClient adb;
@@ -90,8 +109,11 @@ public final class LauncherService extends Service {
  private JSONObject state, manifest, updateMetadata;
  private volatile long manifestSyncedAt;
  private PowerManager.WakeLock wake;
- private PairingDiscovery discovery;
+ private volatile PairingDiscovery discovery;
  private volatile long generation;
+ private volatile boolean localScanAttemptedForSession;
+ private volatile boolean connectMdnsFailedForSession;
+ private volatile String connectMdnsFailureMessage = "";
  private String nonce = "", pairHost = "";
  private int pairPort;
  private volatile boolean quickActive;
@@ -155,8 +177,8 @@ public final class LauncherService extends Service {
   } catch (Exception e) {
    support = Store.obj("methods", new JSONArray());
   }
-  String appVer = "2.2.0";
-  long appCode = 34;
+  String appVer = "2.2.1";
+  long appCode = 35;
   try {
    PackageInfo pi = c.getPackageManager().getPackageInfo(Store.APP, 0);
    appVer = pi.versionName;
@@ -358,7 +380,7 @@ public final class LauncherService extends Service {
   set("phase", action);
   set("progress", Store.obj("percent", 0, "indeterminate", true, "label", "Đang thực hiện…"));
   setMessage("Đang thực hiện…");
-  if ("pair".equals(action) || "autoConnect".equals(action)) {
+  if ("pair".equals(action) || "connect".equals(action) || "autoConnect".equals(action)) {
    awaitingCode = false;
    closeDiscovery();
   }
@@ -468,12 +490,51 @@ public final class LauncherService extends Service {
       if (!ErrorReport.isWifiConnected(this)) {
        throw new StellaException("E-ADB-NO-WIFI", "Điện thoại chưa kết nối Wi-Fi. Hãy bật Wi-Fi để dùng Gỡ lỗi không dây.", null);
       }
-      adb.connect(args.getString("host"), args.getInt("connectionPort"));
-      if (startedGeneration != generation) {
+      int targetPort = AdbClient.port(args.getInt("connectionPort"));
+      String rawHost = args.optString("host", "").trim();
+      boolean portOnly = args.optBoolean("portOnly", false) || rawHost.isEmpty();
+      String connectedHost = null;
+      if (portOnly) {
+       LinkedHashSet<String> hosts = new LinkedHashSet<>();
+       hosts.add("127.0.0.1");
+       if (!rawHost.isEmpty()) {
+        try { hosts.add(AdbClient.ownHost(rawHost)); } catch (Exception ignored) {}
+       }
+       JSONArray ownIps = AdbClient.ownAddresses();
+       for (int idx = 0; idx < ownIps.length(); idx++) {
+        String ip = ownIps.optString(idx);
+        if (!ip.isEmpty()) hosts.add(ip);
+       }
+       Throwable lastErr = null;
+       long perHostTimeout = hosts.size() > 1 ? 10000L : 25000L;
+       for (String candidate : hosts) {
+        if (startedGeneration != generation) break;
+        try {
+         adb.connect(candidate, targetPort, perHostTimeout);
+         connectedHost = candidate;
+         break;
+        } catch (StellaException authErr) {
+         if ("E-ADB-AUTH".equals(authErr.code)) throw authErr;
+         lastErr = authErr;
+        } catch (Throwable err) {
+         lastErr = err;
+        }
+       }
+       if (connectedHost == null && startedGeneration == generation) {
+        if (lastErr instanceof Exception) throw (Exception) lastErr;
+        if (lastErr != null) throw new IOException(Store.cleanError(lastErr), lastErr);
+        throw new StellaException("E-ADB-CONN-REFUSED", "Chưa kết nối được ADB tới cổng đã nhập. Kiểm tra Gỡ lỗi không dây đang bật và đúng 5 số cổng.", null);
+       }
+      } else {
+       String validatedHost = AdbClient.ownHost(rawHost);
+       adb.connect(validatedHost, targetPort);
+       connectedHost = validatedHost;
+      }
+      if (startedGeneration != generation || connectedHost == null) {
        adb.cancelBroker();
        break;
       }
-      recordConnectedEndpoint(args.getString("host"), args.getInt("connectionPort"), startedGeneration);
+      recordConnectedEndpoint(connectedHost, targetPort, startedGeneration);
       if (startedGeneration != generation) break;
       closeDiscovery();
       quickActive = false;
@@ -1051,7 +1112,7 @@ public final class LauncherService extends Service {
   setPairing("discovering_pair", "Mở Gỡ lỗi không dây → Ghép nối thiết bị bằng mã. Có thể nhập mã ngay từ thông báo.");
   foreground("Đang tìm cổng ghép đôi trên điện thoại…");
   closeDiscovery();
-  discovery = new PairingDiscovery(this, "_adb-tls-pairing._tcp.", new PairingDiscovery.Callback() {
+  discovery = new PairingDiscovery(this, "_adb-tls-pairing._tcp", new PairingDiscovery.Callback() {
    public void found(String host, int port) {
     main.post(() -> {
      if (session != generation || !quickActive) return;
@@ -1122,55 +1183,164 @@ public final class LauncherService extends Service {
   runTask("pair", Store.obj("host", pairHost, "pairingPort", pairPort, "code", digits));
  }
 
- private void startConnectDiscovery(boolean promptWirelessIfSlow) {
-  closeDiscovery();
-  quickActive = true;
-  awaitingCode = false;
-  if (nonce.isEmpty()) {
-   nonce = UUID.randomUUID().toString().replace("-", "");
-   quickDeadline = SystemClock.elapsedRealtime() + 180000;
+  private void triggerLocalConnectScan(long session, String reasonTag) {
+   triggerLocalConnectScan(session, reasonTag, false);
   }
-  long session = ++generation;
-  scheduleExpiry(session);
-  String initialMsg = promptWirelessIfSlow
-    ? "Đang tự dò cổng kết nối lại (không cần mã 6 số)…"
-    : "Đã ghép đôi. Đang tìm cổng kết nối khác cổng ghép đôi…";
-  setPairing("discovering_connect", initialMsg);
-  foreground(initialMsg);
-  discovery = new PairingDiscovery(this, "_adb-tls-connect._tcp.", new PairingDiscovery.Callback() {
-   public void found(String host, int port) {
-    main.post(() -> {
-     if (session != generation || !quickActive || busy.get()) return;
-     closeDiscovery();
-     DiagnosticLog.log(LauncherService.this, "connect", "Đã tìm thấy cổng kết nối qua mDNS.");
-     setPairing("connecting", "Đang kết nối và chờ phản hồi id…");
-     runTask("connect", Store.obj("host", host, "connectionPort", port));
-    });
-   }
-   public void failed(String message) {
-    main.post(() -> {
-     if (session == generation) {
-      DiagnosticLog.log(LauncherService.this, "connect", "mDNS tìm cổng kết nối thất bại: " + message);
-      setPairing("manual_fallback", message + " Xem cổng kết nối ở trang Gỡ lỗi không dây.");
-      publish(true);
-     }
-    });
-   }
-  });
-  discovery.start();
-  if (promptWirelessIfSlow) {
-   main.postDelayed(() -> {
-    if (session != generation || !quickActive || adb.verified || busy.get()) return;
-    setPairing("discovering_connect", "Hãy bật Gỡ lỗi không dây trong Cài đặt Android — launcher sẽ tự kết nối ngay khi thấy cổng (không cần nhập mã 6 số).");
-    publish(true);
-    Listener l = listener.get();
-    if (l != null) {
-     l.event(Store.obj("type", "openWirelessForReconnect", "data", Store.obj("message", "Cổng cũ đã đổi hoặc Gỡ lỗi không dây đang tắt.")));
+
+  private void triggerLocalConnectScan(long session, String reasonTag, boolean finishOnMiss) {
+   if (destroying || session != generation || !quickActive || awaitingCode || busy.get() || (adb != null && adb.verified)) return;
+   long now = SystemClock.elapsedRealtime();
+   if ("resume".equals(reasonTag) && now - lastLocalScanAt < 2500L) return;
+   if (!localScanRunning.compareAndSet(false, true)) {
+    if (finishOnMiss) {
+     main.postDelayed(() -> triggerLocalConnectScan(session, reasonTag, true), 250L);
     }
-   }, 1500);
+    return;
+   }
+   localScanAttemptedForSession = true;
+   lastLocalScanAt = now;
+   Thread t = new Thread(() -> {
+    LocalAdbPortScanner.Endpoint found = null;
+    try {
+     List<String> hosts = new ArrayList<>();
+     hosts.add("127.0.0.1");
+     try {
+      JSONArray own = AdbClient.ownAddresses();
+      for (int i = 0; i < own.length(); i++) {
+       String ip = own.optString(i);
+       if (!ip.isEmpty() && !hosts.contains(ip)) hosts.add(ip);
+      }
+     } catch (Throwable ignored) {}
+     found = LocalAdbPortScanner.scanLocalDevice(
+       hosts,
+       10000L,
+       () -> destroying || session != generation || !quickActive || awaitingCode || busy.get() || (adb != null && adb.verified)
+     );
+     if (found != null) {
+      final LocalAdbPortScanner.Endpoint hit = found;
+      DiagnosticLog.log(LauncherService.this, "connect", "Đã tìm thấy cổng kết nối qua quét cục bộ (" + hit.protocol + ", " + reasonTag + ").");
+      main.post(() -> {
+       if (destroying || session != generation || !quickActive || awaitingCode || busy.get() || (adb != null && adb.verified)) return;
+       closeDiscovery();
+       setPairing("connecting", "Đã tìm thấy cổng cục bộ; đang kết nối và xác minh id…");
+       runTask("connect", Store.obj("host", hit.host, "connectionPort", hit.port));
+      });
+     }
+    } catch (Throwable ignored) {
+    } finally {
+     localScanRunning.set(false);
+     if (found == null) {
+      main.post(() -> {
+       if ((finishOnMiss || connectMdnsFailedForSession)
+         && !localScanRunning.get()
+         && !destroying && session == generation && quickActive && !awaitingCode && !busy.get()
+         && (adb == null || !adb.verified)) {
+        finishConnectDiscoveryFailed(session, connectMdnsFailureMessage, finishOnMiss);
+       }
+      });
+     }
+    }
+   }, "stella-local-adb-scan");
+   t.setDaemon(true);
+   t.start();
   }
-  publish(true);
- }
+
+  private void finishConnectDiscoveryFailed(long session, String message, boolean mdnsFastFailed) {
+   if (destroying || session != generation || !quickActive || awaitingCode || busy.get() || (adb != null && adb.verified)) return;
+   quickActive = false;
+   awaitingCode = false;
+   pendingGuardRestore = false;
+   nonce = "";
+   closeDiscovery();
+   DiagnosticLog.log(this, "connect", mdnsFastFailed
+     ? "mDNS không khả dụng và quét cổng cục bộ không tìm thấy ADB."
+     : "Không tìm thấy cổng kết nối qua mDNS lẫn quét cục bộ sau 60 giây.");
+   setAdb("status", "Chưa tự tìm thấy cổng · Hãy nhập 5 số cổng thủ công.");
+   setPairing("manual_fallback", "Không tự tìm thấy cổng. Xem 5 số cổng tại mục Địa chỉ IP và cổng trong Gỡ lỗi không dây để nhập trực tiếp.");
+   publish(true);
+   Listener l = listener.get();
+   if (l != null) {
+    l.event(Store.obj("type", "connectDiscoveryFailed", "data", Store.obj(
+      "message", message == null ? "" : message,
+      "wirelessState", ShortcutGuardHelper.readWirelessDebuggingState(this),
+      "oemFamily", ErrorReport.oemFamily(),
+      "hasIdentity", KeyMaterial.hasIdentity(this),
+      "fromTimeout", true
+    )));
+   }
+   finishIdle();
+  }
+
+  private void startConnectDiscovery(boolean promptWirelessIfSlow) {
+   closeDiscovery();
+   quickActive = true;
+   awaitingCode = false;
+   localScanAttemptedForSession = false;
+   connectMdnsFailedForSession = false;
+   connectMdnsFailureMessage = "";
+   if (nonce.isEmpty()) {
+    nonce = UUID.randomUUID().toString().replace("-", "");
+    quickDeadline = SystemClock.elapsedRealtime() + 180000;
+   }
+   long session = ++generation;
+   scheduleExpiry(session);
+   String initialMsg = promptWirelessIfSlow
+     ? "Đang tự dò cổng kết nối (mDNS + quét cục bộ, không cần mã 6 số)…"
+     : "Đã ghép đôi. Đang tìm cổng kết nối (mDNS + quét cục bộ)…";
+   setPairing("discovering_connect", initialMsg);
+   foreground(initialMsg);
+   discovery = new PairingDiscovery(this, "_adb-tls-connect._tcp", new PairingDiscovery.Callback() {
+    public void found(String host, int port) {
+     main.post(() -> {
+      if (session != generation || !quickActive || busy.get()) return;
+      closeDiscovery();
+      DiagnosticLog.log(LauncherService.this, "connect", "Đã tìm thấy cổng kết nối qua mDNS.");
+      setPairing("connecting", "Đang kết nối và chờ phản hồi id…");
+      runTask("connect", Store.obj("host", host, "connectionPort", port));
+     });
+    }
+    public void failed(String message) {
+     main.post(() -> {
+      if (destroying || session != generation || !quickActive || awaitingCode || busy.get() || (adb != null && adb.verified)) return;
+      connectMdnsFailedForSession = true;
+      connectMdnsFailureMessage = message == null ? "" : message;
+      closeDiscovery();
+      if (!localScanAttemptedForSession) {
+       DiagnosticLog.log(LauncherService.this, "connect", "mDNS không khả dụng; chuyển ngay sang quét cổng ADB cục bộ.");
+       setAdb("status", "mDNS không khả dụng · Đang quét cổng ADB cục bộ…");
+       setPairing("discovering_connect", "mDNS bị hạn chế trên máy; đang quét trực tiếp cổng ADB cục bộ (không cần mã 6 số)…");
+       publish(true);
+       triggerLocalConnectScan(session, "mdns_failed", true);
+      } else if (!localScanRunning.get()) {
+       finishConnectDiscoveryFailed(session, connectMdnsFailureMessage, false);
+      }
+     });
+    }
+   });
+   discovery.start();
+
+   // Parallel localhost-only fallback scan for OEM ROMs (HONOR/MagicOS, Huawei, Android 15)
+   // or Wi-Fi routers that drop mDNS multicast responses for _adb-tls-connect._tcp.
+   int wsState = ShortcutGuardHelper.readWirelessDebuggingState(this);
+   long firstScanDelay = (wsState == 1 || !promptWirelessIfSlow) ? 1500L : 2500L;
+   main.postDelayed(() -> triggerLocalConnectScan(session, "pass1"), firstScanDelay);
+   main.postDelayed(() -> triggerLocalConnectScan(session, "pass2"), 14000L);
+   main.postDelayed(() -> triggerLocalConnectScan(session, "pass3"), 30000L);
+
+   if (promptWirelessIfSlow) {
+    long promptDelay = (wsState == 0) ? 1000L : 4200L;
+    main.postDelayed(() -> {
+     if (session != generation || !quickActive || adb.verified || busy.get()) return;
+     setPairing("discovering_connect", "Hãy bật Gỡ lỗi không dây trong Cài đặt Android rồi quay lại launcher — ứng dụng sẽ tự kết nối (không cần mã 6 số).");
+     publish(true);
+     Listener l = listener.get();
+     if (l != null) {
+      l.event(Store.obj("type", "openWirelessForReconnect", "data", Store.obj("message", "Cổng cũ đã đổi hoặc Gỡ lỗi không dây đang tắt.")));
+     }
+    }, promptDelay);
+   }
+   publish(true);
+  }
 
  private void scheduleExpiry(long session) {
   main.postDelayed(new Runnable() {
@@ -1207,10 +1377,12 @@ public final class LauncherService extends Service {
  }
 
  private void closeDiscovery() {
-  if (discovery != null) {
-   discovery.close();
+  PairingDiscovery d;
+  synchronized (this) {
+   d = discovery;
    discovery = null;
   }
+  if (d != null) d.close();
  }
 
  private synchronized void setPairing(String stage, String message) {

@@ -344,7 +344,7 @@
   <article class="card">
    <div class="card-head">
     <h2><img src="game_icons/globe.webp" alt="" width="18" height="18" decoding="async">Đồng bộ &amp; Cập nhật</h2>
-    <span class="ver-chip" id="app-version">v2.2.0</span>
+    <span class="ver-chip" id="app-version">v2.2.1</span>
    </div>
    <div class="variant-picker-row settings-variant-picker" id="settings-variant-picker">
     <div class="variant-picker-head">
@@ -687,6 +687,45 @@
    </button>
    <button class="text-button full compact-link sw-tertiary-btn" id="sw-btn-tertiary" type="button" hidden>Vào Launcher Việt Hoá</button>
    <p class="sw-lock-note" id="sw-lock-note" hidden>Cần tạo xong lối tắt Chơi Stella VH để đảm bảo game không bị lỗi khi cập nhật.</p>
+  </div>
+ </div>
+</div>
+
+<div class="overlay" id="manual-port-overlay" role="dialog" aria-modal="true" aria-labelledby="manual-port-title" hidden>
+ <div class="card dialog-card smart-error-dialog manual-port-dialog" data-level="warning">
+  <div class="err-header">
+   <div class="err-header-main">
+    <div class="err-badges">
+     <span class="code-pill">LOCAL ADB</span>
+     <span class="report-id">Không cần mã 6 số</span>
+    </div>
+    <h2 id="manual-port-title">Nhập 5 số cổng kết nối</h2>
+   </div>
+   <button class="icon-button dialog-close" id="manual-port-close" type="button" aria-label="Đóng"><img src="game_icons/close.webp" alt="" width="18" height="18" decoding="async"></button>
+  </div>
+  <div class="err-body-scroll">
+   <p class="err-summary" id="manual-port-desc">Máy đã ghép đôi nhưng chưa tự tìm thấy cổng Gỡ lỗi không dây (thường gặp khi Gỡ lỗi không dây đang tắt hoặc ROM HONOR / Huawei / Android 15 chặn mDNS).</p>
+   <ol class="message-steps">
+    <li>Bấm <strong>Mở Gỡ lỗi không dây</strong> → đảm bảo công tắc đang <strong>BẬT</strong> (nếu đang bật sẵn, hãy tắt rồi bật lại 1 lần).</li>
+    <li>Xem 5 chữ số sau dấu <strong>:</strong> tại mục <strong>Địa chỉ IP và cổng</strong> (ví dụ <code>192.168.1.5:41235</code> → nhập <code>41235</code>).</li>
+    <li>Nhập 5 số đó vào ô dưới đây rồi bấm <strong>Kết nối ngay</strong> — không cần nhập lại mã 6 số.</li>
+   </ol>
+   <div class="manual-port-box">
+    <label for="quick-connect-port">Cổng kết nối (5 chữ số)</label>
+    <div class="manual-port-input-row">
+     <input id="quick-connect-port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Ví dụ: 41235">
+     <button class="button primary xs-btn needs-idle" id="quick-connect-submit" type="button"><img src="game_icons/wifi.webp" alt="" width="15" height="15" decoding="async"><span>Kết nối ngay</span></button>
+    </div>
+   </div>
+   <div class="callout warn-callout" id="manual-port-oem-note" hidden></div>
+   <div class="quickfix-grid">
+    <button class="qf-btn" id="manual-port-open-wireless" type="button"><img src="game_icons/gear.webp" alt="" width="16" height="16" decoding="async"><span>Mở Gỡ lỗi không dây</span></button>
+    <button class="qf-btn" id="manual-port-rescan" type="button"><img src="game_icons/refresh.webp" alt="" width="16" height="16" decoding="async"><span>Quét lại tự động</span></button>
+    <button class="qf-btn span-2" id="manual-port-battery" type="button"><img src="game_icons/shield.webp" alt="" width="16" height="16" decoding="async"><span>Bỏ hạn chế pin (tránh đóng băng ADB nền)</span></button>
+   </div>
+  </div>
+  <div class="err-footer">
+   <button class="button secondary wide xs-btn" id="manual-port-cancel" type="button">Đóng</button>
   </div>
  </div>
 </div>

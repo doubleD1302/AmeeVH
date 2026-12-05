@@ -252,13 +252,21 @@ final class ErrorCatalog {
 
   add("E-ADB-NOT-CONNECTED", "Chưa kết nối Local ADB",
     "Ứng dụng chưa kết nối được Local ADB tới chính điện thoại này nên chưa thể đọc phiên bản game hay cài bản dịch.",
-    "warning", false, qa("auto_connect", "open_wireless", "start_pair"),
+    "warning", false, qa("auto_connect", "open_manual_adb", "open_wireless", "start_pair"),
     "Nếu máy đã ghép đôi 1 lần trước đó: bật Gỡ lỗi không dây rồi bấm \"Kết nối nhanh Local ADB\" (không cần nhập lại mã 6 số).",
+    "Nếu máy (đặc biệt HONOR / Huawei / Android 15) không tự tìm được cổng: bấm \"Nhập 5 số cổng\" rồi nhập 5 chữ số sau dấu ':' tại mục \"Địa chỉ IP và cổng\" trong Gỡ lỗi không dây.",
     "Nếu đây là lần đầu dùng trên máy này: bấm \"Ghép đôi qua thông báo\" để nhập mã 6 số một lần duy nhất.");
+
+  add("E-ADB-MDNS", "Chưa tự tìm thấy cổng Gỡ lỗi không dây",
+    "Máy đã ghép đôi nhưng ROM điện thoại (thường gặp trên HONOR MagicOS, Huawei, Android 15) hoặc mạng Wi-Fi đang chặn dò cổng tự động.",
+    "warning", false, qa("open_manual_adb", "open_wireless", "auto_connect", "open_app_battery"),
+    "Mở Gỡ lỗi không dây → đảm bảo công tắc đang BẬT (nếu đang bật sẵn hãy tắt rồi bật lại 1 lần).",
+    "Bấm \"Nhập 5 số cổng\" và nhập 5 chữ số sau dấu ':' ở mục \"Địa chỉ IP và cổng\" (không cần nhập lại mã 6 số).",
+    "Trên HONOR / Huawei: bấm \"Bỏ hạn chế pin\" để máy không đóng băng tiến trình Local ADB khi chuyển màn hình.");
 
   add("E-ADB-CONN-REFUSED", "Gỡ lỗi không dây đang tắt hoặc cổng đã đổi",
     "Điện thoại từ chối kết nối Local ADB trên cổng đã lưu. Điều này xảy ra mỗi khi bạn tắt/bật lại Gỡ lỗi không dây, khởi động lại máy hoặc đổi Wi-Fi (Android tự đổi số cổng mới).",
-    "error", false, qa("open_wireless", "auto_connect"),
+    "error", false, qa("open_wireless", "auto_connect", "open_manual_adb"),
     "Bấm \"Mở Gỡ lỗi không dây\" và gạt BẬT công tắc Gỡ lỗi không dây (nếu đang bật sẵn, hãy tắt đi rồi bật lại).",
     "Quay lại launcher và bấm \"Kết nối nhanh Local ADB\" để ứng dụng tự dò cổng mới.",
     "Nếu máy chặn dò tự động (mDNS), xem số cổng 5 chữ số ngay trên trang Gỡ lỗi không dây rồi nhập vào mục \"Kết nối thủ công\".");
@@ -538,6 +546,7 @@ final class ErrorCatalog {
   {"E-ADB-START", "Chưa khởi động được Local ADB"},
   {"E-ADB-KEY", "Khóa ADB", "Khoá ADB", "vùng khóa ADB", "chứng thư ADB"},
   {"E-ADB-INPUT", "Cổng cần nằm trong", "Chỉ dùng địa chỉ của chính điện thoại", "Không kết nối ADB tới thiết bị khác"},
+  {"E-ADB-MDNS", "Chưa tự tìm thấy cổng", "Không tự tìm thấy cổng", "Không tìm thấy cổng kết nối qua mDNS", "mDNS tìm cổng kết nối thất bại", "mDNS không khả dụng"},
   {"E-ADB-NOT-CONNECTED", "Chưa kết nối Local ADB", "Chưa kết nối ADB", "Hãy kết nối và xác minh Local ADB", "Kết nối chưa được xác nhận"},
   {"E-VER-CHANGED", "Phiên bản game đã khác", "Game đã cập nhật"},
   {"E-GAME-RUNNING", "Hãy thoát Stella Sora", "Game Stella Sora hiện đang chạy"},

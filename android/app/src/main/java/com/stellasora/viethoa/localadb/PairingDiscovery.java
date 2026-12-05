@@ -6,33 +6,57 @@ import android.os.*;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Same-device mDNS discovery supporting Android 11–16 (API 30–36):
- * - Uses NsdManager.registerServiceInfoCallback on Android 14+ (API 34+) to resolve multi-address IPv4/IPv6 reliably.
- * - Uses queued resolveService with FAILURE_ALREADY_ACTIVE retry on Android 11–13 (API 30–33).
+ * - Normalizes DNS-SD service type without trailing dot (matching AOSP NsdManager & libadb AdbMdns).
+ * - Uses NsdManager.registerServiceInfoCallback on Android 14+ (API 34+), with automatic fallback
+ *   to legacy resolveService if callback registration fails or stalls on OEM ROMs (HONOR/MagicOS, etc.).
+ * - If resolved host addresses fail interface matching (e.g. IPv6 privacy/scoped address or VPN),
+ *   safely verifies whether 127.0.0.1:<port> is listening locally on this phone before rejecting.
  */
 final class PairingDiscovery implements AutoCloseable {
  interface Callback { void found(String host, int port); void failed(String message); }
 
+ private static final long MODERN_FALLBACK_WATCHDOG_MS = 2500L;
+
+ private final Context appCtx;
  private final NsdManager manager;
  private final Handler main = new Handler(Looper.getMainLooper());
+ private final ExecutorService probeExec = Executors.newSingleThreadExecutor();
  private final ArrayDeque<NsdServiceInfo> queue = new ArrayDeque<>();
  private final List<Object> activeCallbacks = new ArrayList<>();
+ private final Set<String> seenServices = new HashSet<>();
+ private final Set<String> resolvedServices = new HashSet<>();
+ private final Set<String> fallbackScheduled = new HashSet<>();
  private final Callback callback;
  private final String type;
+ private final boolean isConnectService;
  private NsdManager.DiscoveryListener listener;
  private WifiManager.MulticastLock lock;
  private volatile boolean closed;
  private boolean resolving;
+ private String lastDeliveredHost = "";
+ private int lastDeliveredPort = 0;
  private Runnable timeout;
 
+ static String normalizeServiceType(String raw) {
+  if (raw == null) return "";
+  String s = raw.trim();
+  while (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+  return s;
+ }
+
  PairingDiscovery(Context context, String serviceType, Callback cb) {
-  manager = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
-  type = serviceType;
+  appCtx = context.getApplicationContext();
+  manager = (NsdManager) appCtx.getSystemService(Context.NSD_SERVICE);
+  type = normalizeServiceType(serviceType);
+  isConnectService = type.contains("connect");
   callback = cb;
   try {
-   WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+   WifiManager wifi = (WifiManager) appCtx.getSystemService(Context.WIFI_SERVICE);
    if (wifi != null) {
     lock = wifi.createMulticastLock("StellaSora-mDNS");
     lock.setReferenceCounted(false);
@@ -53,8 +77,17 @@ final class PairingDiscovery implements AutoCloseable {
    @Override public void onDiscoveryStarted(String t) {}
    @Override public void onDiscoveryStopped(String t) {}
    @Override public void onStopDiscoveryFailed(String t, int e) {}
-   @Override public void onServiceLost(NsdServiceInfo s) {}
+   @Override public void onServiceLost(NsdServiceInfo s) {
+    if (s == null) return;
+    final String lostName = s.getServiceName() == null ? "" : s.getServiceName();
+    main.post(() -> {
+     seenServices.remove(lostName);
+     resolvedServices.remove(lostName);
+     fallbackScheduled.remove(lostName);
+    });
+   }
    @Override public void onStartDiscoveryFailed(String t, int e) {
+    DiagnosticLog.log(appCtx, "mdns", "discoverServices thất bại (" + type + ", mã " + e + ").");
     main.post(() -> {
      if (!closed) callback.failed("Không dò được cổng mDNS (mã " + e + "). Có thể nhập cổng thủ công.");
      close();
@@ -64,14 +97,13 @@ final class PairingDiscovery implements AutoCloseable {
     if (closed || service == null) return;
     main.post(() -> {
      if (closed) return;
+     String name = service.getServiceName() == null ? "" : service.getServiceName();
+     if (!seenServices.add(name)) return;
+     DiagnosticLog.log(appCtx, "mdns", "Phát hiện dịch vụ mDNS (" + type + "), đang phân giải.");
      if (Build.VERSION.SDK_INT >= 34) {
-      resolveModern(service);
+      resolveModern(service, name);
      } else {
-      for (NsdServiceInfo pending : queue) {
-       if (Objects.equals(pending.getServiceName(), service.getServiceName())) return;
-      }
-      queue.addLast(service);
-      resolveNext();
+      enqueueLegacy(service);
      }
     });
    }
@@ -84,38 +116,93 @@ final class PairingDiscovery implements AutoCloseable {
    };
    main.postDelayed(timeout, 60000);
   } catch (Exception e) {
+   DiagnosticLog.log(appCtx, "mdns", "Lỗi khởi chạy mDNS (" + type + "): " + Store.cleanError(e));
    callback.failed("Không dùng được mDNS trên máy này. Hãy nhập cổng thủ công.");
    close();
   }
  }
 
+ private void enqueueLegacy(NsdServiceInfo service) {
+  if (closed || service == null) return;
+  for (NsdServiceInfo pending : queue) {
+   if (Objects.equals(pending.getServiceName(), service.getServiceName())) return;
+  }
+  queue.addLast(service);
+  resolveNext();
+ }
+
+ private void deliverIfValid(String serviceName, String host, int port) {
+  if (closed) return;
+  try {
+   String canonical = AdbClient.ownHost(host);
+   int validPort = AdbClient.port(port);
+   if (serviceName != null && !serviceName.isEmpty()) resolvedServices.add(serviceName);
+   if (canonical.equals(lastDeliveredHost) && validPort == lastDeliveredPort) return;
+   lastDeliveredHost = canonical;
+   lastDeliveredPort = validPort;
+   callback.found(canonical, validPort);
+  } catch (Exception ignored) {}
+ }
+
+ private void handleResolvedInfo(String serviceName, NsdServiceInfo info) {
+  if (closed || info == null) return;
+  int rawPort = info.getPort();
+  if (rawPort < 1024 || rawPort > 65535) return;
+  String matched = pickOwnHost(info);
+  if (matched != null) {
+   deliverIfValid(serviceName, matched, rawPort);
+   return;
+  }
+  // OEM ROMs (e.g. IPv6 privacy/scoped addresses or VPN-wrapped wlan) may return an address that
+  // NetworkInterface.getByInetAddress() misses. Confirm strictly on 127.0.0.1 before accepting.
+  final int candidatePort = rawPort;
+  try {
+   probeExec.execute(() -> {
+    if (closed) return;
+    boolean localOk = isConnectService
+      ? (LocalAdbPortScanner.probeAdbProtocol("127.0.0.1", candidatePort, 400) != null)
+      : LocalAdbPortScanner.isTcpOpen("127.0.0.1", candidatePort, 400);
+    if (localOk && !closed) {
+     DiagnosticLog.log(appCtx, "mdns", "Xác nhận cổng mDNS hợp lệ trên loopback 127.0.0.1 (" + type + ").");
+     main.post(() -> deliverIfValid(serviceName, "127.0.0.1", candidatePort));
+    }
+   });
+  } catch (Throwable ignored) {}
+ }
+
  @SuppressWarnings("NewApi")
- private void resolveModern(NsdServiceInfo service) {
+ private void resolveModern(NsdServiceInfo service, String serviceName) {
   if (closed || manager == null) return;
   try {
    NsdManager.ServiceInfoCallback cb = new NsdManager.ServiceInfoCallback() {
-    @Override public void onServiceInfoCallbackRegistrationFailed(int errorCode) {}
-    @Override public void onServiceUpdated(NsdServiceInfo info) {
+    @Override public void onServiceInfoCallbackRegistrationFailed(int errorCode) {
+     DiagnosticLog.log(appCtx, "mdns", "registerServiceInfoCallback lỗi (" + type + ", mã " + errorCode + "); chuyển sang resolveLegacy.");
      main.post(() -> {
-      if (closed || info == null) return;
-      String matched = pickOwnHost(info);
-      if (matched != null) {
-       try {
-        int port = AdbClient.port(info.getPort());
-        callback.found(matched, port);
-       } catch (Exception ignored) {}
+      if (!closed && !resolvedServices.contains(serviceName)) {
+       enqueueLegacy(service);
       }
      });
+    }
+    @Override public void onServiceUpdated(NsdServiceInfo info) {
+     main.post(() -> handleResolvedInfo(serviceName, info));
     }
     @Override public void onServiceLost() {}
     @Override public void onServiceInfoCallbackUnregistered() {}
    };
    activeCallbacks.add(cb);
    manager.registerServiceInfoCallback(service, main::post, cb);
+   if (fallbackScheduled.add(serviceName)) {
+    main.postDelayed(() -> {
+     if (!closed && !resolvedServices.contains(serviceName)) {
+      DiagnosticLog.log(appCtx, "mdns", "Callback mDNS chậm sau 2.5s (" + type + "); thử thêm resolveLegacy.");
+      enqueueLegacy(service);
+     }
+    }, MODERN_FALLBACK_WATCHDOG_MS);
+   }
   } catch (Throwable ignored) {
-   // Fall back to legacy resolveService if OEM Android 14 ROM breaks callback API
-   queue.addLast(service);
-   resolveNext();
+   // Fall back to legacy resolveService if OEM Android 14/15 ROM breaks callback API
+   DiagnosticLog.log(appCtx, "mdns", "registerServiceInfoCallback ngoại lệ (" + type + "); dùng resolveLegacy.");
+   enqueueLegacy(service);
   }
  }
 
@@ -153,6 +240,7 @@ final class PairingDiscovery implements AutoCloseable {
  @SuppressWarnings("deprecation")
  private void resolveLegacy(NsdServiceInfo target, boolean retried) {
   if (closed || manager == null) { resolving = false; return; }
+  final String name = target.getServiceName() == null ? "" : target.getServiceName();
   try {
    manager.resolveService(target, new NsdManager.ResolveListener() {
     @Override public void onResolveFailed(NsdServiceInfo s, int e) {
@@ -161,6 +249,7 @@ final class PairingDiscovery implements AutoCloseable {
        main.postDelayed(() -> resolveLegacy(target, true), 350);
        return;
       }
+      DiagnosticLog.log(appCtx, "mdns", "resolveLegacy thất bại (" + type + ", mã " + e + ").");
       resolving = false;
       resolveNext();
      });
@@ -170,14 +259,8 @@ final class PairingDiscovery implements AutoCloseable {
       resolving = false;
       if (closed) return;
       if (s != null) {
-       String host = pickOwnHost(s);
-       if (host != null) {
-        try {
-         int port = AdbClient.port(s.getPort());
-         callback.found(host, port);
-         if (closed) return;
-        } catch (Exception ignored) {}
-       }
+       handleResolvedInfo(name, s);
+       if (closed) return;
       }
       resolveNext();
      });
@@ -193,8 +276,12 @@ final class PairingDiscovery implements AutoCloseable {
  @Override public void close() {
   if (closed) return;
   closed = true;
+  probeExec.shutdownNow();
   main.post(() -> {
    queue.clear();
+   seenServices.clear();
+   resolvedServices.clear();
+   fallbackScheduled.clear();
    if (Build.VERSION.SDK_INT >= 34 && manager != null) {
     for (Object obj : activeCallbacks) {
      try { manager.unregisterServiceInfoCallback((NsdManager.ServiceInfoCallback) obj); } catch (Throwable ignored) {}

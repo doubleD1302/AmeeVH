@@ -131,7 +131,7 @@ public class DualVariantLauncherTest {
 
  @Test
  public void testChannelClientVariantAssetSelectionAndNoSilentFallback() throws Exception {
-  assertEquals("StellaSora-Android-LocalADB/2.2.0", ChannelClient.USER_AGENT);
+  assertEquals("StellaSora-Android-LocalADB/2.2.1", ChannelClient.USER_AGENT);
 
   JSONObject cfgDefault = Store.defaults();
   JSONObject cfgH2so4 = Store.defaults().put("translation_variant", "h2so4");
@@ -332,8 +332,8 @@ public class DualVariantLauncherTest {
  public void testGradleVersionAndWebViewUiAssetsContract() throws Exception {
   Path androidRoot = locateAndroidRoot();
   String gradleText = readUtf8(androidRoot.resolve("app/build.gradle"));
-  assertTrue("build.gradle must have versionCode 34", gradleText.contains("versionCode 34"));
-  assertTrue("build.gradle must have versionName '2.2.0'", gradleText.contains("versionName '2.2.0'"));
+  assertTrue("build.gradle must have versionCode 35", gradleText.contains("versionCode 35"));
+  assertTrue("build.gradle must have versionName '2.2.1'", gradleText.contains("versionName '2.2.1'"));
   assertFalse("build.gradle must not have old 2.1.10", gradleText.contains("2.1.10"));
 
   Path uiDir = androidRoot.resolve("app/src/main/assets/ui");
@@ -342,9 +342,9 @@ public class DualVariantLauncherTest {
   String css = readUtf8(uiDir.resolve("ui.css"));
 
   // Version bump checks
-  assertTrue(html.contains("id=\"app-version\">v2.2.0</span>"));
+  assertTrue(html.contains("id=\"app-version\">v2.2.1</span>"));
   assertFalse(html.contains("2.1.10"));
-  assertTrue(js.contains("versionName:'2.2.0',versionCode:34"));
+  assertTrue(js.contains("versionName:'2.2.1',versionCode:35"));
   assertFalse(js.contains("2.1.10"));
 
   // CSP & no inline handlers/styles
@@ -384,6 +384,20 @@ public class DualVariantLauncherTest {
   assertTrue(js.contains("Cài Việt hoá (H2SO4)"));
   assertTrue(css.contains(".variant-picker-row"));
   assertTrue(css.contains(".variant-segment"));
+  assertTrue(ids.contains("manual-port-overlay"));
+  assertTrue(ids.contains("quick-connect-port"));
+  assertTrue(ids.contains("quick-connect-submit"));
+  assertTrue(js.contains("connectDiscoveryFailed"));
+  assertTrue(js.contains("openManualPortModal"));
+  assertTrue("Quick manual port submit must use portOnly: true so stale DHCP IPv4 never blocks",
+    js.contains("request('connect', {host: '127.0.0.1', connectionPort, portOnly: true})"));
+  assertTrue("Message overlay must stack above manual-port-overlay", css.contains("#message-overlay { z-index: 65; }"));
+  int goBackIdx = js.indexOf("goBack()");
+  assertTrue(goBackIdx > 0);
+  String goBackBody = js.substring(goBackIdx);
+  assertTrue("goBack() must dismiss #message-overlay before #manual-port-overlay",
+    goBackBody.indexOf("$('message-overlay')") < goBackBody.indexOf("$('manual-port-overlay')"));
+  assertTrue(css.contains(".manual-port-box"));
   assertTrue(Normalizer.isNormalized(html, Normalizer.Form.NFC));
   assertTrue(Normalizer.isNormalized(js, Normalizer.Form.NFC));
  }

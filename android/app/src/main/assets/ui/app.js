@@ -17,7 +17,7 @@
     officialUpdate:{checked:false,updateAvailable:false,vhModified:false,needsRestore:false,localGameVersion:'',localResourceVersion:'',latestGameVersion:'',latestResourceVersion:'',checkedAt:0},
     guard:{shortcutPinned:false,shortcutPinnedByOs:false,shortcutCallbackReceived:false,shortcutPinAttempts:0,canPinShortcut:true,notificationsEnabled:true,wirelessDebuggingState:-1,pendingRestore:false,oemFamily:'generic'},
     support:{methods:[]},
-    app:{versionName:'2.2.0',versionCode:34,variant:'localadb',theme:'system',resolvedTheme:'light'}
+    app:{versionName:'2.2.1',versionCode:35,variant:'localadb',theme:'system',resolvedTheme:'light'}
   };
 
   let state = initial, currentPage = 'overview';
@@ -100,6 +100,7 @@
       promptFiles: [
         'android/app/src/main/java/com/stellasora/viethoa/localadb/GamePatcher.java',
         'android/app/src/main/java/com/stellasora/viethoa/localadb/AdbBrokerService.java',
+        'android/app/src/main/java/com/stellasora/viethoa/localadb/LocalAdbPortScanner.java',
         'android/app/src/main/AndroidManifest.xml'
       ],
       promptFocus: 'tính năng Local ADB (Gỡ lỗi không dây nội bộ) và quy trình ghi/khôi phục tệp game'
@@ -115,6 +116,7 @@
     open_app_battery:     {label:'Bỏ hạn chế pin', icon:'shield', action:'openBatterySettings', close:false},
     open_unknown_sources: {label:'Cấp quyền cài APK', icon:'download', action:'openUnknownSources', close:false},
     auto_connect:         {label:'Kết nối nhanh ADB', icon:'wifi', action:'autoConnect', close:true},
+    open_manual_adb:      {label:'Nhập 5 số cổng', icon:'globe', action:'openManualPortModal', close:true},
     start_pair:           {label:'Ghép đôi thông báo', icon:'push', action:'startPairingNotification', close:true},
     probe_network:        {label:'Đo mạng & DNS', icon:'globe', action:'probeNetwork', close:false},
     sync_github:          {label:'Đồng bộ GitHub', icon:'refresh', action:'sync', close:true},
@@ -144,8 +146,8 @@
       body: '• Đặt Pin của launcher thành "Không hạn chế" để giữ kết nối Local ADB ổn định.'
     },
     huawei: {
-      title: 'Lưu ý Huawei / Honor',
-      body: '• Chuyển quản lý pin sang thủ công để không bị ngắt Local ADB giữa chừng.'
+      title: 'Lưu ý Huawei / HONOR (MagicOS / EMUI)',
+      body: '• Chuyển quản lý pin sang thủ công (bật Chạy nền) để MagicOS không đóng băng tiến trình Local ADB.\n• Nếu đã ghép đôi xong nhưng chưa tự kết nối: tắt rồi bật lại Gỡ lỗi không dây, hoặc nhập 5 chữ số cổng ở mục "Địa chỉ IP và cổng".'
     },
     transsion: {
       title: 'Lưu ý Tecno / Infinix / Itel',
@@ -297,6 +299,7 @@
         haptic();
         if (id === 'probe_network') { startModalProbe(btn); return; }
         if (spec.close) $('message-overlay').hidden = true;
+        if (spec.action === 'openManualPortModal') { openManualPortModal(); return; }
         request(spec.action);
       });
       grid.appendChild(btn);
@@ -402,7 +405,11 @@
   function primaryAction() {
     if (state.devOptionsEnabled === false) return {page:'adb',caption:'Bật Tuỳ chọn nhà phát triển',icon:'repair',note:'Cần bật 1 lần để dùng Gỡ lỗi không dây.'};
     if (!state.adb.connected) {
-      if (state.adb.hasIdentity) return {action:'autoConnect',caption:'Kết nối nhanh Local ADB',icon:'wifi',note:'Bật Wi-Fi + Gỡ lỗi không dây rồi chạm.'};
+      const np = state.adb.notificationPairing || {};
+      if (np.active && np.stage === 'discovering_connect') {
+        return {modal:'manualPort',caption:'Đang dò cổng ADB · Nhập 5 số',icon:'globe',note:'Đang quét tự động (mDNS + cục bộ). Chạm để nhập nhanh 5 số cổng nếu máy chặn dò tự động.'};
+      }
+      if (state.adb.hasIdentity) return {action:'autoConnect',caption:'Kết nối nhanh Local ADB',icon:'wifi',note:'Bật Wi-Fi + Gỡ lỗi không dây rồi chạm (tự tìm cổng kể cả khi chặn mDNS).'};
       return {page:'adb',caption:'Kết nối Local ADB',icon:'shield',note:'Ghép đôi 1 lần trực tiếp trên điện thoại.'};
     }
     if (!state.game.installed || !state.game.root || !state.game.versionsKnown) {
@@ -513,6 +520,7 @@
       else if (rc.present && (rc.stale || p.updateAvailable)) { hCls += ' warn'; hTxt = 'Có bản dịch mới'; }
       else if (adb.connected && game.versionsKnown) { hCls += ' ok'; hTxt = 'Game v' + (game.gameVersion || '') + ' · Sẵn sàng'; }
       else if (adb.connected) { hCls += ' ok'; hTxt = 'Local ADB đã nối'; }
+      else if (adb.notificationPairing && adb.notificationPairing.active && adb.notificationPairing.stage === 'discovering_connect') { hCls += ' warn'; hTxt = 'Đang dò cổng ADB…'; }
       else if (adb.hasIdentity) { hTxt = 'Đã ghép đôi ADB'; }
       heroPill.className = hCls;
       text('hero-status-text', hTxt);
@@ -526,6 +534,9 @@
       else { verChip.className = 'ver-chip'; verChip.textContent = 'Android'; }
     }
 
+    if (adb.connected && $('manual-port-overlay') && !$('manual-port-overlay').hidden) {
+      $('manual-port-overlay').hidden = true;
+    }
     const adbEl = $('adb-status');
     if (adbEl) {
       text('adb-status', adb.connected ? 'Đã kết nối' : (adb.hasIdentity ? 'Đã ghép đôi' : 'Chưa nối'));
@@ -602,13 +613,14 @@
     text('operation-details', state.message || 'Chưa có thao tác');
     text('native-status', state.message || '');
 
-    $('operation').hidden = !state.busy;
-    text('operation-label', state.progress.label || state.message || 'Đang xử lý…');
-    $('operation-outcome').hidden = state.busy || !lastOutcome || !strip.hidden;
+    const discoveringConnect = !state.busy && !adb.connected && adb.notificationPairing && adb.notificationPairing.active && adb.notificationPairing.stage === 'discovering_connect';
+    $('operation').hidden = !state.busy && !discoveringConnect;
+    text('operation-label', state.busy ? (state.progress.label || state.message || 'Đang xử lý…') : (adb.notificationPairing.message || 'Đang tự dò cổng Gỡ lỗi không dây…'));
+    $('operation-outcome').hidden = state.busy || discoveringConnect || !lastOutcome || !strip.hidden;
     text('operation-outcome', lastOutcome.length > 140 ? lastOutcome.slice(0, 137) + '…' : lastOutcome);
     const percent = Number(state.progress.percent);
     $('progress-fill').style.width = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0)) + '%';
-    $('progress-fill').classList.toggle('indeterminate', !!state.progress.indeterminate);
+    $('progress-fill').classList.toggle('indeterminate', !!state.progress.indeterminate || discoveringConnect);
     $('recover-alert').hidden = !state.recovery.pending;
 
     $('receipt-stale').hidden = !(rc.present && rc.stale);
@@ -680,7 +692,7 @@
     text('github-state', lines.join('\n'));
 
     text('github-summary', p.available ? ('Gói Android ' + (p.version || gh.translationVersion || '') + ' (' + pkgShort + ') sẵn sàng.') : (gh.message || 'Chưa đồng bộ GitHub.'));
-    text('app-version', 'v' + (state.app.versionName || '2.2.0') + ' (' + (state.app.versionCode || 34) + ')');
+    text('app-version', 'v' + (state.app.versionName || '2.2.1') + ' (' + (state.app.versionCode || 35) + ')');
     text('update-state', state.update.message || 'Chưa kiểm tra bản mới.');
     $('install-update').hidden = !state.update.available && !state.update.downloaded;
     $('install-update').querySelector('span').textContent = state.update.downloaded ? 'Cài APK mới' : 'Tải bản cập nhật';
@@ -1154,12 +1166,65 @@
     showToast('Đã chọn ' + variantLabel(choice) + ' · Đang đồng bộ…');
   }));
 
+  function openManualPortModal(info={}) {
+    const ov = $('manual-port-overlay'); if (!ov) return;
+    const desc = $('manual-port-desc');
+    if (desc) {
+      const ws = info && typeof info.wirelessState === 'number' ? info.wirelessState : (state.adb ? state.adb.wirelessDebuggingState : -1);
+      if (ws === 0) {
+        desc.textContent = 'Công tắc Gỡ lỗi không dây trên máy hiện đang TẮT. Hãy bấm "Mở Gỡ lỗi không dây" để gạt BẬT lại, rồi bấm "Quét lại tự động" hoặc nhập 5 số cổng bên dưới.';
+      } else {
+        desc.textContent = 'Máy đã ghép đôi thành công nhưng chưa tự tìm thấy cổng Gỡ lỗi không dây (thường gặp trên HONOR / Huawei / Android 15 hoặc Wi-Fi chặn mDNS). Bạn chỉ cần nhập 5 chữ số cổng là kết nối ngay — không cần nhập lại mã 6 số.';
+      }
+    }
+    const oemNote = $('manual-port-oem-note');
+    if (oemNote) {
+      const oem = (info && info.oemFamily) || (state.device && state.device.oemFamily) || 'generic';
+      if (oem === 'huawei' || oem === 'xiaomi' || oem === 'oppo' || oem === 'vivo') {
+        oemNote.textContent = oem === 'huawei'
+          ? 'Mẹo HONOR / Huawei (MagicOS): hãy bấm "Bỏ hạn chế pin" bên dưới và chọn quản lý thủ công (bật Chạy nền) để hệ thống không đóng băng Local ADB.'
+          : 'Mẹo ổn định kết nối: bấm "Bỏ hạn chế pin" để hệ điều hành không dừng tiến trình dò Local ADB khi chuyển màn hình.';
+        oemNote.hidden = false;
+      } else {
+        oemNote.hidden = true;
+      }
+    }
+    const inp = $('quick-connect-port');
+    if (inp) {
+      if (info && info.fromTimeout) {
+        inp.value = '';
+      } else {
+        const curPort = (state.config && state.config.connectionPort) || (state.adb && state.adb.connectionPort) || 0;
+        if (!inp.value && curPort >= 1024) inp.value = String(curPort);
+      }
+    }
+    ov.hidden = false;
+    refreshMarquees();
+  }
+
   $('main-action').addEventListener('click', () => {
     if (state.busy) return;
     haptic();
     const main = primaryAction();
-    if (main.page) showPage(main.page); else request(main.action);
+    if (main.modal === 'manualPort') openManualPortModal();
+    else if (main.page) showPage(main.page);
+    else request(main.action);
   });
+
+  ['manual-port-close', 'manual-port-cancel'].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('click', () => { $('manual-port-overlay').hidden = true; });
+  });
+  $('quick-connect-submit').addEventListener('click', () => {
+    haptic();
+    const connectionPort = port('quick-connect-port');
+    if (connectionPort == null) return;
+    $('manual-port-overlay').hidden = true;
+    request('connect', {host: '127.0.0.1', connectionPort, portOnly: true});
+  });
+  $('manual-port-open-wireless').addEventListener('click', () => { haptic(); request('openWirelessSettings'); });
+  $('manual-port-rescan').addEventListener('click', () => { haptic(); $('manual-port-overlay').hidden = true; request('autoConnect'); });
+  $('manual-port-battery').addEventListener('click', () => { haptic(); request('openBatterySettings'); });
 
   $('manual-pair').addEventListener('click', () => {
     haptic();
@@ -1264,6 +1329,9 @@
             });
           }
         }
+        else if (event.type === 'connectDiscoveryFailed') {
+          openManualPortModal(event.data || {});
+        }
         else if (event.type === 'navigate' && (event.data || {}).page) showPage(event.data.page);
         else if (event.type === 'message') message((event.data || {}).title, (event.data || {}).message, !!(event.data || {}).error, event.data || {});
         else if (event.type === 'probeResult') {
@@ -1317,12 +1385,13 @@
     },
     navigate(page) { showPage(page); },
     goBack() {
+      if (!$('message-overlay').hidden) { $('message-overlay').hidden = true; return true; }
       if (!$('shortcut-wizard-overlay').hidden) {
         closeShortcutWizard(false);
         return true;
       }
+      if (!$('manual-port-overlay').hidden) { $('manual-port-overlay').hidden = true; return true; }
       if (!$('safety-overlay').hidden) { $('safety-overlay').hidden = true; return true; }
-      if (!$('message-overlay').hidden) { $('message-overlay').hidden = true; return true; }
       if (!$('notices-overlay').hidden) { $('notices-overlay').hidden = true; return true; }
       if (currentPage !== 'overview') { showPage('overview'); return true; }
       return false;

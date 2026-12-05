@@ -39,6 +39,7 @@ public final class MainActivity extends Activity implements LauncherService.List
  private boolean updateDialogShowing;
  private AlertDialog reconnectDialog;
  private long lastResumeDetectAt;
+ private long syncedServiceBootId;
 
  private final Set<String> allowed = new HashSet<>(Arrays.asList(
    "state", "sync", "saveSettings", "setTheme", "setTranslationVariant", "setAutoDisableWirelessAdb", "resetChannel", "probeNetwork",
@@ -672,7 +673,7 @@ public final class MainActivity extends Activity implements LauncherService.List
   if (reconnectDialog != null && reconnectDialog.isShowing()) return;
   reconnectDialog = dialogBuilder()
     .setTitle("Bật Gỡ lỗi không dây để kết nối nhanh")
-    .setMessage("Máy đã ghép đôi trước đó nên KHÔNG cần nhập lại mã 6 số.\n\nHãy bấm nút bên dưới để mở Gỡ lỗi không dây và gạt Bật (hoặc tắt rồi bật lại) — launcher đang dò ngầm và sẽ tự kết nối ngay.")
+    .setMessage("Máy đã ghép đôi trước đó nên KHÔNG cần nhập lại mã 6 số.\n\nHãy mở Gỡ lỗi không dây, gạt BẬT (nếu đang bật sẵn hãy tắt rồi bật lại) rồi quay lại launcher — ứng dụng sẽ tự quét và kết nối ngay.")
     .setPositiveButton("Mở Gỡ lỗi không dây", (d, w) -> openWireless())
     .setNegativeButton("Đợi tại đây", null)
     .create();
@@ -696,12 +697,19 @@ public final class MainActivity extends Activity implements LauncherService.List
   if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(label, text));
  }
  private void maybeAutoSync() {
-  if (!loaded || !resumed || autoSynced) return;
+  if (!loaded || !resumed) return;
   try {
+   long bootId = LauncherService.liveBootId();
    JSONObject snapshot = LauncherService.snapshot(this);
+   JSONObject gh = snapshot.optJSONObject("github");
+   boolean serviceRestartedWithoutManifest = bootId != 0L
+     && bootId != syncedServiceBootId
+     && (gh == null || "unavailable".equals(gh.optString("manifestStatus")));
+   if (autoSynced && !serviceRestartedWithoutManifest) return;
    if (!snapshot.optBoolean("busy")) {
     LauncherService.dispatch(this, "sync", new JSONObject());
     autoSynced = true;
+    syncedServiceBootId = bootId;
    }
   } catch (RuntimeException error) {
    showMessage("Chưa đồng bộ tự động", "Hãy mở ứng dụng và bấm Đồng bộ GitHub để thử lại.", true, "sync", error);
@@ -721,6 +729,12 @@ public final class MainActivity extends Activity implements LauncherService.List
    if ("openWirelessForReconnect".equals(type)) {
     showWirelessReconnectPrompt();
     return;
+   }
+   if ("connectDiscoveryFailed".equals(type)) {
+    if (reconnectDialog != null && reconnectDialog.isShowing()) {
+     try { reconnectDialog.dismiss(); } catch (Exception ignored) {}
+     reconnectDialog = null;
+    }
    }
    if ("updatePrepared".equals(type)) {
     if (resumed && !isFinishing()) {
@@ -822,6 +836,7 @@ public final class MainActivity extends Activity implements LauncherService.List
   leavingForExternalHelper = false;
   applySystemChromeTheme();
   LauncherService.listen(this);
+  LauncherService.onActivityResumed(this);
   if (loaded) {
    emitState();
    maybeAutoSync();

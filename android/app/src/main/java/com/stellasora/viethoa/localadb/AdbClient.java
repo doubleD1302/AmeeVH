@@ -51,25 +51,36 @@ final class AdbClient {
 
  static JSONArray ownAddresses() {
   JSONArray a = new JSONArray();
-  LinkedHashSet<String> seen = new LinkedHashSet<>();
-  seen.add("127.0.0.1");
+  LinkedHashSet<String> preferred = new LinkedHashSet<>();
+  LinkedHashSet<String> fallback = new LinkedHashSet<>();
+  preferred.add("127.0.0.1");
   try {
    Enumeration<NetworkInterface> all = NetworkInterface.getNetworkInterfaces();
    if (all != null) {
     while (all.hasMoreElements()) {
      NetworkInterface n = all.nextElement();
      if (!n.isUp()) continue;
+     String name = n.getName() == null ? "" : n.getName().toLowerCase(Locale.ROOT);
+     boolean isWifiOrLan = name.startsWith("wlan") || name.startsWith("wifi") || name.startsWith("swlan") || name.startsWith("ap") || name.startsWith("eth");
+     boolean isCellularOrTunnel = name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("v4-rmnet") || name.startsWith("tun") || name.startsWith("tap") || name.startsWith("ppp") || name.startsWith("wg");
      Enumeration<InetAddress> addresses = n.getInetAddresses();
      while (addresses.hasMoreElements()) {
       InetAddress ip = addresses.nextElement();
       if (!ip.isLoopbackAddress() && ip instanceof Inet4Address) {
-       seen.add(ip.getHostAddress());
+       String host = ip.getHostAddress();
+       if (host == null || host.isEmpty()) continue;
+       if (isWifiOrLan || (!isCellularOrTunnel && ip.isSiteLocalAddress())) {
+        preferred.add(host);
+       } else {
+        fallback.add(host);
+       }
       }
      }
     }
    }
   } catch (Exception ignored) {}
-  for (String s : seen) a.put(s);
+  preferred.addAll(fallback);
+  for (String s : preferred) a.put(s);
   return a;
  }
 
