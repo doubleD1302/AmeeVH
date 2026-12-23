@@ -131,7 +131,7 @@ public class DualVariantLauncherTest {
 
  @Test
  public void testChannelClientVariantAssetSelectionAndNoSilentFallback() throws Exception {
-  assertEquals("StellaSora-Android-LocalADB/2.2.2", ChannelClient.USER_AGENT);
+  assertEquals("StellaSora-Android-LocalADB/2.3.0", ChannelClient.USER_AGENT);
 
   JSONObject cfgDefault = Store.defaults();
   JSONObject cfgH2so4 = Store.defaults().put("translation_variant", "h2so4");
@@ -332,9 +332,9 @@ public class DualVariantLauncherTest {
  public void testGradleVersionAndWebViewUiAssetsContract() throws Exception {
   Path androidRoot = locateAndroidRoot();
   String gradleText = readUtf8(androidRoot.resolve("app/build.gradle"));
-  assertTrue("build.gradle must have versionCode 36", gradleText.contains("versionCode 36"));
-  assertTrue("build.gradle must have versionName '2.2.2'", gradleText.contains("versionName '2.2.2'"));
-  assertFalse("build.gradle must not have old 2.1.10", gradleText.contains("2.1.10"));
+  assertTrue("build.gradle must have versionCode 37", gradleText.contains("versionCode 37"));
+  assertTrue("build.gradle must have versionName '2.3.0'", gradleText.contains("versionName '2.3.0'"));
+  assertFalse("build.gradle must not have old 2.2.2", gradleText.contains("2.2.2"));
 
   Path uiDir = androidRoot.resolve("app/src/main/assets/ui");
   String html = readUtf8(uiDir.resolve("index.html"));
@@ -342,10 +342,22 @@ public class DualVariantLauncherTest {
   String css = readUtf8(uiDir.resolve("ui.css"));
 
   // Version bump checks
-  assertTrue(html.contains("id=\"app-version\">v2.2.2</span>"));
-  assertFalse(html.contains("2.1.10"));
-  assertTrue(js.contains("versionName:'2.2.2',versionCode:36"));
-  assertFalse(js.contains("2.1.10"));
+  assertTrue(html.contains("id=\"app-version\">v2.3.0</span>"));
+  assertFalse(html.contains("2.2.2"));
+  assertTrue(js.contains("versionName:'2.3.0',versionCode:37"));
+  assertFalse(js.contains("2.2.2"));
+  assertTrue(js.contains("state.app.versionName || '2.3.0'"));
+  assertTrue(js.contains("state.app.versionCode || 37"));
+
+  String service = readUtf8(androidRoot.resolve("app/src/main/java/com/stellasora/viethoa/localadb/LauncherService.java"));
+  assertTrue(service.contains("String appVer = \"2.3.0\";"));
+  assertTrue(service.contains("long appCode = 37;"));
+
+  JSONObject notices = new JSONObject(readUtf8(uiDir.resolve("notifications.json")));
+  assertEquals("2.3.0", notices.getString("version"));
+  JSONObject latest = notices.getJSONArray("announcements").getJSONObject(0);
+  assertEquals("release", latest.getString("type"));
+  assertTrue(latest.getString("title").contains("v2.3.0"));
 
   // CSP & no inline handlers/styles
   assertTrue(html.contains("Content-Security-Policy"));
