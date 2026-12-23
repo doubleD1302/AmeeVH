@@ -226,7 +226,7 @@ function Manifest({ data, stats }: { data: PortalReleaseData | null; stats: Stel
   const tex = useCountUp(stats.texturesPatched, inView, 1300);
   const bundles = useCountUp(stats.bundlesPatched, inView, 1100);
   const storyPct = stats.totalStrings > 0 ? Math.round((stats.storyDialogues / stats.totalStrings) * 100) : 45;
-  const ver = data?.displayVersion ?? '2.1.10';
+  const ver = data?.displayVersion ?? '2.3.0';
 
   const rows = [
     { l: 'Câu thoại cốt truyện', s: 'chương chính, sự kiện, ngoại truyện, hẹn hò', v: story },

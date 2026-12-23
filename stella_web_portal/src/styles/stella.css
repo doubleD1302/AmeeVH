@@ -1133,11 +1133,11 @@ details[open]::details-content {
   z-index: -4;
   overflow: clip;
   -webkit-mask-image:
-    linear-gradient(90deg, transparent 0%, #000 34%),
+    linear-gradient(90deg, transparent 5%, rgba(0, 0, 0, 0.26) 22%, #000 48%),
     linear-gradient(0deg, transparent 0%, #000 30%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(90deg, transparent 0%, #000 34%),
+    linear-gradient(90deg, transparent 5%, rgba(0, 0, 0, 0.26) 22%, #000 48%),
     linear-gradient(0deg, transparent 0%, #000 30%);
   mask-composite: intersect;
 }
@@ -3666,7 +3666,7 @@ li + li > .mail__item {
     max-width: none;
   }
   .hero__img {
-    object-position: 60% 30%;
+    object-position: 62% 30%;
   }
   .hero__art {
     -webkit-mask-image: none;
@@ -3682,7 +3682,7 @@ li + li > .mail__item {
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(0deg, var(--bg) 0%, var(--bg) 27%, rgba(var(--bg-rgb), 0.75) 40%, rgba(var(--bg-rgb), 0) 64%),
+      linear-gradient(0deg, var(--bg) 0%, var(--bg) 27%, rgba(var(--bg-rgb), 0.68) 39%, rgba(var(--bg-rgb), 0) 54%),
       linear-gradient(var(--hero-tint), var(--hero-tint));
   }
   .hero__inner {

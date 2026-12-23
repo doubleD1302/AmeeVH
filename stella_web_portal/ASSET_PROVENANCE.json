@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "generated_at_utc": "2026-12-04T17:45:57.722674+00:00",
+  "generated_at_utc": "2026-12-23T00:14:45.142595+00:00",
   "game_title": "Stella Sora (Global EN)",
   "policy": "100% read-only extraction from Persistent_Store/AssetBundles, Videos, dist/AssetBundles, and StellaSora_VietHoa curated assets. Zero modifications to game directories.",
-  "total_assets": 88,
+  "total_assets": 89,
   "assets": [
     {
       "kind": "unity_ingame_font",
@@ -1052,6 +1052,15 @@
       "output": "public/assets/loading/van_wheel.png",
       "bytes": 14571,
       "output_sha256": "85698c387f15944266dab43025cf3edb0ad53cfff45196f3c67755a133c7171a"
+    },
+    {
+      "kind": "unity_ingame_cg",
+      "source": "Persistent_Store/AssetBundles/char_2d_16601.unity3d#16601_CG",
+      "source_sha256": "08aaef3c2935df5694e5a048b3db65d2432e81235179fcb5094c53b62e350753",
+      "transform": "WebP 93%, 2400 x 1700, original composition",
+      "output": "public/assets/art/nazuna-16601.webp",
+      "bytes": 560062,
+      "output_sha256": "2eea63164664e225a3204c698b30435de21fa2ad9d2480304bb0a9266a6c1f11"
     }
   ]
 }

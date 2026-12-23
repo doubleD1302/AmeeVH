@@ -281,12 +281,12 @@ async function main() {
     },
     announcements,
     stats: {
-      clientGameVersion: patchManifest?.client_game_version || '2.1.1',
+      clientGameVersion: patchManifest?.client_game_version || '2.3.0',
       tableStrings: 48562,
       storyDialogues: 40093,
       totalStrings: 88655,
-      bundlesPatched: Number(patchManifest?.total_bundles) || 105,
-      texturesPatched: Number(patchManifest?.total_textures_patched) || 749,
+      bundlesPatched: Number(patchManifest?.total_bundles) || 130,
+      texturesPatched: Number(patchManifest?.total_textures_patched) || 854,
     },
   };
 

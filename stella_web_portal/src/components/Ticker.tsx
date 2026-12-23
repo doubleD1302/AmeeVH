@@ -24,7 +24,7 @@ export function Ticker({ data }: TickerProps) {
   }, []);
 
   const front = [
-    `Phiên bản ${data?.displayVersion ?? '2.1.10'}`,
+    `Phiên bản ${data?.displayVersion ?? '2.3.0'}`,
     `${formatViNumber(stats.totalStrings)} dòng tiếng Việt`,
     `${formatViNumber(stats.storyDialogues)} câu thoại`,
     `${formatViNumber(stats.texturesPatched)} hình ảnh vẽ lại chữ`,

@@ -19,16 +19,16 @@ export const GITHUB_API_LIST_URL = `https://api.github.com/repos/${GITHUB_REPO}/
 export const NOTIFICATIONS_RAW_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/launcher/notifications.json`;
 export const ALLOWED_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
 
-const CACHE_KEY = 'stella_portal_github_cache_v1';
+const CACHE_KEY = 'stella_portal_github_cache_v2';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export const DEFAULT_STELLA_STATS: StellaProgressStats = {
-  clientGameVersion: '2.1.1',
+  clientGameVersion: '2.3.0',
   tableStrings: 48562,
   storyDialogues: 40093,
   totalStrings: 88655,
-  bundlesPatched: 105,
-  texturesPatched: 749,
+  bundlesPatched: 130,
+  texturesPatched: 854,
 };
 
 interface CachedReleaseRecord {
@@ -348,7 +348,7 @@ export function parseGitHubReleases(
   candidateVersions.sort((a, b) => compareSemver(b, a));
 
   const displayVersion =
-    candidateVersions[0] || baseline?.displayVersion || windows.version || '2.1.10';
+    candidateVersions[0] || baseline?.displayVersion || windows.version || '2.3.0';
 
   const activeDates = [
     windows.updatedAt,

@@ -19,8 +19,8 @@ const delay = (n: number) => ({ '--d': n }) as CSSProperties;
 const VAN_SRC = 'url("./assets/loading/van_body.png")';
 const VAN_MASK = { WebkitMaskImage: VAN_SRC, maskImage: VAN_SRC } as CSSProperties;
 
-/** Written by scripts/sync-launcher-bg.py from the official launcher (CI, every 6 hours). */
-export const HERO_COVER = './assets/art/launcher-bg.webp';
+/** Use the original Snowish Nazuna CG while the 2.3.0 event is featured. */
+export const HERO_COVER = './assets/art/nazuna-16601.webp';
 export const HERO_FALLBACK = './assets/art/hero-monolith-sky.webp';
 
 function Cta({
@@ -109,8 +109,8 @@ export function Hero({ syncState, visitorPlatform, play }: HeroProps) {
             src={HERO_COVER}
             alt=""
             className="hero__img"
-            width={1280}
-            height={734}
+            width={2400}
+            height={1700}
             fetchPriority="high"
             decoding="async"
             onError={(e) => {

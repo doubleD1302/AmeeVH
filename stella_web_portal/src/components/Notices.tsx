@@ -78,7 +78,7 @@ export function Notices({ syncState, onRefresh }: NoticesProps) {
   const notices = data?.announcements ?? [];
   const current = notices[sel] ?? notices[0];
   const notes = parseReleaseNotes(data?.releaseBody ?? '');
-  const ver = data?.displayVersion ?? '2.1.10';
+  const ver = data?.displayVersion ?? '2.3.0';
 
   const status = syncState.syncing
     ? 'Đang kiểm tra GitHub…'
