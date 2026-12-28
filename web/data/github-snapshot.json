@@ -1,82 +1,89 @@
 {
   "schema": 1,
   "repository": "doubleD1302/AmeeVH",
-  "tagName": "v2.3.0",
-  "releaseName": "2.3.0",
-  "htmlUrl": "https://github.com/doubleD1302/AmeeVH/releases/tag/v2.3.0",
-  "publishedAt": "2026-12-23T00:27:11Z",
-  "lastUpdatedAt": "2026-12-23T00:27:11Z",
-  "syncedAt": "2026-12-23T00:27:39.796Z",
-  "releaseBody": "- Cập nhật cốt truyện, lời thoại và giao diện cho Stella Sora 2.3.0 trên Windows và Android.\n- Việt hóa 51 ảnh mới, làm lại logo, thẻ và banner chiêu mộ Nazuna Dạ Thánh.\n- Trên game 2.3.0, hãy chọn Bản chuẩn. H2SO4 vẫn dùng văn bản 2.2.0 và chưa hỗ trợ game 2.3.0.\n",
-  "displayVersion": "2.3.0",
+  "tagName": "v2.3.1",
+  "releaseName": "2.3.1",
+  "htmlUrl": "https://github.com/doubleD1302/AmeeVH/releases/tag/v2.3.1",
+  "publishedAt": "2026-12-28T16:09:33Z",
+  "lastUpdatedAt": "2026-12-28T16:09:33Z",
+  "syncedAt": "2026-12-28T16:10:09.520Z",
+  "releaseBody": "- Hợp nhất AmeeVH và H2SO4 thành một bản Việt hóa chính thức duy nhất cho Stella Sora 2.3.0 trên Windows và Android.\n- Cập nhật toàn bộ bảng dữ liệu, lời thoại và cốt truyện mới nhất từ nhóm dịch; giữ nguyên bộ ảnh giao diện Việt hóa của AmeeVH.\n- Gỡ tùy chọn chia hai phiên bản trên Launcher Windows và Android; tự động chuyển đổi cấu hình cũ khi cập nhật.",
+  "displayVersion": "2.3.1",
   "windows": {
     "platform": "windows",
     "variant": "Windows PC · Yostar & Steam",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "versionCode": null,
-    "fileName": "StellaSora-Windows_v2.3.0.exe",
-    "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.0/StellaSora-Windows_v2.3.0.exe",
-    "size": 46655194,
-    "sha256": "0ad78a666460318b5097e53138d4bf94ec5acefce6cdbdd94f7dc809a819e2d0",
+    "fileName": "StellaSora-Windows_v2.3.1.exe",
+    "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora-Windows_v2.3.1.exe",
+    "size": 46652456,
+    "sha256": "d6082493262b4f1dd06a59153fad4cf46dccfdd2f928e86a229fb94684e182b2",
     "downloadCount": 0,
-    "updatedAt": "2026-12-23T00:26:33Z",
+    "updatedAt": "2026-12-28T16:06:23Z",
     "manifestVerified": true,
     "supplementalPacks": [
       {
         "label": "Bảng dữ liệu & Kỹ năng (data.arcx)",
         "fileName": "data_patched_vi.arcx",
-        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.0/data_patched_vi.arcx",
-        "size": 27223075,
-        "sha256": "adb5a740e89229817d22ebfb368d08954acbc1cfac2938a4187db577b3dad504",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/data_patched_vi.arcx",
+        "size": 26567193,
+        "sha256": "b70509de3d2d44fc838e2aaa1f9a2a12fb8a45494d84ad637ead6ccc3e59c073",
         "downloadCount": 0,
-        "updatedAt": "2026-12-23T00:26:10Z"
+        "updatedAt": "2026-12-28T16:08:12Z"
       },
       {
         "label": "Kịch bản Cốt truyện Light Novel (lua.arcx)",
         "fileName": "lua_patched_vi.arcx",
-        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.0/lua_patched_vi.arcx",
-        "size": 77027886,
-        "sha256": "56d6a0b34ca4bf30b90069ec542541af1b0a118617a89f89390d2210f249c0c0",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/lua_patched_vi.arcx",
+        "size": 75939951,
+        "sha256": "ecef21e0a2e5a9604db3a981ae8ee12fd0602c2175808169ee798988d5ee8f45",
         "downloadCount": 0,
-        "updatedAt": "2026-12-23T00:25:51Z"
+        "updatedAt": "2026-12-28T16:08:35Z"
       },
       {
         "label": "Gói ảnh giao diện Việt hóa PC (.zip)",
         "fileName": "StellaSora_AssetBundles_VI.zip",
-        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.0/StellaSora_AssetBundles_VI.zip",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora_AssetBundles_VI.zip",
         "size": 116448858,
         "sha256": "95facfb15b820fdb7997d62716a2752dcbff06581d8a499634f122e6405e2910",
         "downloadCount": 0,
-        "updatedAt": "2026-12-23T00:26:49Z"
+        "updatedAt": "2026-12-28T16:07:03Z"
       }
     ]
   },
   "android": {
     "platform": "android",
     "variant": "Android 11+ · Wi-Fi Local ADB",
-    "version": "2.3.0",
-    "versionCode": 37,
-    "fileName": "StellaSora-Android_v2.3.0.apk",
-    "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.0/StellaSora-Android_v2.3.0.apk",
-    "size": 15282631,
-    "sha256": "540401ef7d99877da7b48e330e63c6b4844975f71d4d709dc945bd5dc5186956",
+    "version": "2.3.1",
+    "versionCode": 38,
+    "fileName": "StellaSora-Android_v2.3.1.apk",
+    "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora-Android_v2.3.1.apk",
+    "size": 15297349,
+    "sha256": "7b998cb5f888b7b5d164153b68ca1e31a6ee0014acd1ccac1b32b8aa1d8d0025",
     "signingCertSha256": "21a38b89d9a315aee7028d25324fe4fd30ff40c97d4708310ae43ba670d74cd2",
     "downloadCount": 0,
-    "updatedAt": "2026-12-23T00:26:10Z",
+    "updatedAt": "2026-12-28T16:06:28Z",
     "manifestVerified": true,
     "supplementalPacks": [
       {
         "label": "Gói ảnh giao diện Việt hóa Android (.zip)",
         "fileName": "StellaSora_Android_AssetBundles_VI.zip",
-        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.0/StellaSora_Android_AssetBundles_VI.zip",
+        "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora_Android_AssetBundles_VI.zip",
         "size": 90827130,
         "sha256": "a35c79031265c7e74caa253e6b5463c4708f4e96308fd09a3a24516ff5b82f55",
         "downloadCount": 0,
-        "updatedAt": "2026-12-23T00:26:14Z"
+        "updatedAt": "2026-12-28T16:07:47Z"
       }
     ]
   },
   "announcements": [
+    {
+      "id": "NOTIF-060",
+      "date": "2026-12-28",
+      "title": "Bản cập nhật v2.3.1: Hợp nhất AmeeVH & H2SO4 thành một bản Việt hóa chính thức",
+      "type": "release",
+      "content": "Gộp hoàn toàn AmeeVH và H2SO4 thành một bản Việt hóa chính thức duy nhất cho Stella Sora 2.3.0 trên Windows và Android: cập nhật toàn bộ dữ liệu bảng, lời thoại và cốt truyện mới nhất từ các dịch giả, giữ nguyên trọn bộ ảnh giao diện Việt hóa của AmeeVH. Launcher PC và Android v2.3.1 bỏ chia hai phiên bản; mở launcher để tự động cập nhật ứng dụng rồi bấm Cập nhật Việt hoá."
+    },
     {
       "id": "NOTIF-059",
       "date": "2026-12-23",
@@ -125,13 +132,6 @@
       "title": "Bản vá dữ liệu v2.1.10: Sửa lỗi lưu Thiết lập Tiềm năng",
       "type": "release",
       "content": "Sửa lỗi \"Tên chứa ký tự không hợp lệ\" khi lưu thiết lập sẵn Tiềm năng, thiết lập hệ thống đề xuất và kế hoạch tự động thám hiểm. Tên Tiềm năng trở về tiếng Anh gốc, phần mô tả vẫn là tiếng Việt. Mở Launcher, bấm Cập nhật / Cài đặt bản dịch rồi vào lại game; khi tự đặt tên, nên gõ không dấu."
-    },
-    {
-      "id": "NOTIF-052",
-      "date": "2026-11-30",
-      "title": "Cập nhật Việt hóa cộng đồng TramVH (30/11): Cốt truyện Sự kiện & Ngoại truyện",
-      "type": "release",
-      "content": "Cập nhật gói thoại Việt hóa (lua.arcx) từ các đóng góp đã duyệt trên Trạm Việt Hóa:\n• Biên tập và trau chuốt 368 câu thoại cốt truyện sự kiện (STev_10_02 đến STev_10_09 và STev_11_01) của dịch giả Crim, đã rà soát lỗi chính tả và giữ nguyên mã định dạng.\n• Chuẩn hóa 2 tiêu đề mở đầu Ngoại truyện (STsp_19_01) của dịch giả Antithesis.\n• Mở Launcher PC hoặc Android rồi bấm Cập nhật / Cài đặt bản dịch để tải gói thoại mới nhất (giữ nguyên dữ liệu kỹ năng, đĩa nhạc, giao diện và bản Launcher v2.1.10)."
     }
   ],
   "stats": {
