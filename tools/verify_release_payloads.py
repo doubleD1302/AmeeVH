@@ -25,8 +25,6 @@ def verify_release_payloads(
     manifest_names=(
         'patch_manifest.json',
         'android_patch_manifest.json',
-        'patch_manifest_h2so4.json',
-        'android_patch_manifest_h2so4.json',
     ),
 ):
     dist = Path(dist).resolve()

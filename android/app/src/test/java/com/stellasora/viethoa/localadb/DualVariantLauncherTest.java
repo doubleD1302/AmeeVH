@@ -61,18 +61,18 @@ public class DualVariantLauncherTest {
   assertEquals("default", Store.normalizeVariant("default"));
   assertEquals("default", Store.normalizeVariant("DEFAULT"));
   assertEquals("default", Store.normalizeVariant("ameevh"));
-  assertEquals("h2so4", Store.normalizeVariant("h2so4"));
-  assertEquals("h2so4", Store.normalizeVariant("H2SO4"));
-  assertEquals("h2so4", Store.normalizeVariant("  h2So4 \n"));
+  assertEquals("default", Store.normalizeVariant("h2so4"));
+  assertEquals("default", Store.normalizeVariant("H2SO4"));
+  assertEquals("default", Store.normalizeVariant("  h2So4 \n"));
 
-  assertEquals("Bản chuẩn (AmeeVH)", Store.variantLabel("default"));
-  assertEquals("Bản chuẩn (AmeeVH)", Store.variantLabel(null));
-  assertEquals("Bản H2SO4", Store.variantLabel("h2so4"));
-  assertEquals("Bản H2SO4", Store.variantLabel("H2SO4"));
+  assertEquals("Bản chính thức", Store.variantLabel("default"));
+  assertEquals("Bản chính thức", Store.variantLabel(null));
+  assertEquals("Bản chính thức", Store.variantLabel("h2so4"));
+  assertEquals("Bản chính thức", Store.variantLabel("H2SO4"));
 
-  assertEquals("AmeeVH", Store.variantShortLabel("default"));
-  assertEquals("AmeeVH", Store.variantShortLabel("other"));
-  assertEquals("H2SO4", Store.variantShortLabel("h2so4"));
+  assertEquals("Việt hoá", Store.variantShortLabel("default"));
+  assertEquals("Việt hoá", Store.variantShortLabel("other"));
+  assertEquals("Việt hoá", Store.variantShortLabel("h2so4"));
 
   assertTrue(Normalizer.isNormalized(Store.variantLabel("default"), Normalizer.Form.NFC));
   assertTrue(Normalizer.isNormalized(Store.variantLabel("h2so4"), Normalizer.Form.NFC));
@@ -122,52 +122,33 @@ public class DualVariantLauncherTest {
   assertEquals("default", loadedLegacy.getString("translation_variant"));
   assertEquals("default", Store.translationVariant(ctx));
 
-  // 3. Stored H2SO4 (case-insensitive) -> normalized to "h2so4"
+  // 3. Stored legacy H2SO4 (case-insensitive) -> seamlessly migrated to unified "default"
   JSONObject h2 = Store.obj("repo", Store.REPO, "branch", "main", "translation_variant", "  H2SO4 ");
   Files.write(cfgFile.toPath(), h2.toString().getBytes(StandardCharsets.UTF_8));
-  assertEquals("h2so4", Store.config(ctx).getString("translation_variant"));
-  assertEquals("h2so4", Store.translationVariant(ctx));
+  assertEquals("default", Store.config(ctx).getString("translation_variant"));
+  assertEquals("default", Store.translationVariant(ctx));
  }
 
  @Test
  public void testChannelClientVariantAssetSelectionAndNoSilentFallback() throws Exception {
-  assertEquals("StellaSora-Android-LocalADB/2.3.0", ChannelClient.USER_AGENT);
+  assertEquals("StellaSora-Android-LocalADB/2.3.1", ChannelClient.USER_AGENT);
 
   JSONObject cfgDefault = Store.defaults();
   JSONObject cfgH2so4 = Store.defaults().put("translation_variant", "h2so4");
   ChannelClient defaultClient = new ChannelClient(null, cfgDefault);
   ChannelClient h2so4Client = new ChannelClient(null, cfgH2so4);
   assertEquals("default", defaultClient.variant);
-  assertEquals("h2so4", h2so4Client.variant);
+  assertEquals("default", h2so4Client.variant);
 
-  JSONObject onlyDefaultRelease = Store.obj(
-    "tag_name", "v2.2.0",
+  JSONObject unifiedRelease = Store.obj(
+    "tag_name", "v2.3.1",
     "assets", new JSONArray()
-      .put(Store.obj("name", "android_patch_manifest.json", "size", 1234L))
-      .put(Store.obj("name", "stella_android_manifest.json", "size", 1234L))
+      .put(Store.obj("name", "android_patch_manifest.json", "url_marker", "default_asset", "size", 1234L))
   );
-  assertTrue(defaultClient.hasAndroidManifest(onlyDefaultRelease));
-  assertFalse("h2so4 client must NEVER fall back to default manifest", h2so4Client.hasAndroidManifest(onlyDefaultRelease));
-
-  try {
-   h2so4Client.androidManifest(onlyDefaultRelease);
-   fail("Expected h2so4Client.androidManifest to throw when android_patch_manifest_h2so4.json is missing");
-  } catch (IOException ex) {
-   assertTrue(ex.getMessage().contains("Bản H2SO4"));
-   assertTrue(ex.getMessage().contains("android_patch_manifest_h2so4.json"));
-   assertEquals("E-NO-PACKAGE", ErrorCatalog.classify(ex));
-  }
-
-  JSONObject dualRelease = Store.obj(
-    "tag_name", "v2.2.0",
-    "assets", new JSONArray()
-      .put(Store.obj("name", "android_patch_manifest.json", "url_marker", "default_asset"))
-      .put(Store.obj("name", "android_patch_manifest_h2so4.json", "url_marker", "h2so4_asset"))
-  );
-  assertTrue(defaultClient.hasAndroidManifest(dualRelease));
-  assertTrue(h2so4Client.hasAndroidManifest(dualRelease));
-  assertEquals("default_asset", ChannelClient.findManifestAsset(dualRelease, "default").getString("url_marker"));
-  assertEquals("h2so4_asset", ChannelClient.findManifestAsset(dualRelease, "h2so4").getString("url_marker"));
+  assertTrue(defaultClient.hasAndroidManifest(unifiedRelease));
+  assertTrue("Legacy h2so4 config seamlessly resolves unified android_patch_manifest.json", h2so4Client.hasAndroidManifest(unifiedRelease));
+  assertEquals("default_asset", ChannelClient.findManifestAsset(unifiedRelease, "default").getString("url_marker"));
+  assertEquals("default_asset", ChannelClient.findManifestAsset(unifiedRelease, "h2so4").getString("url_marker"));
  }
 
  @Test
@@ -202,30 +183,19 @@ public class DualVariantLauncherTest {
 
   JSONObject rawH2so4 = new JSONObject(baseRaw.toString()).put("translation_variant", "H2SO4");
   JSONObject validatedH2so4 = ChannelClient.validateManifest(rawH2so4);
-  assertEquals("h2so4", validatedH2so4.getString("translation_variant"));
+  assertEquals("default", validatedH2so4.getString("translation_variant"));
 
   // Canonical manifest_sha256 calculation over sorted path:size:sha256 lines must stay 100% identical
   assertEquals(validatedOmitted.getString("manifest_sha256"), validatedH2so4.getString("manifest_sha256"));
 
-  // Validate real dist manifests if present in workspace
+  // Validate real unified dist manifest if present in workspace
   Path projectRoot = locateAndroidRoot().getParent();
   Path distDefault = projectRoot.resolve("dist/android_patch_manifest.json");
-  Path distH2so4 = projectRoot.resolve("dist/android_patch_manifest_h2so4.json");
-  if (Files.isRegularFile(distDefault) && Files.isRegularFile(distH2so4)) {
+  if (Files.isRegularFile(distDefault)) {
    JSONObject mDef = ChannelClient.validateManifest(new JSONObject(readUtf8(distDefault)));
-   JSONObject mH2 = ChannelClient.validateManifest(new JSONObject(readUtf8(distH2so4)));
    assertEquals("default", mDef.getString("translation_variant"));
-   assertEquals("h2so4", mH2.getString("translation_variant"));
-   assertNotEquals("default and h2so4 manifests have distinct .arcx hashes",
-     mDef.getString("manifest_sha256"), mH2.getString("manifest_sha256"));
-
    Set<String> shasDef = GamePatcher.collectManifestCacheShas(mDef);
-   Set<String> shasH2 = GamePatcher.collectManifestCacheShas(mH2);
    assertEquals(3, shasDef.size());
-   assertEquals(3, shasH2.size());
-   Set<String> union = new LinkedHashSet<>(shasDef);
-   union.addAll(shasH2);
-   assertEquals("Shared AssetBundles zip + 2 default arcx + 2 h2so4 arcx = 5 blobs (<= 6 cache limit)", 5, union.size());
   }
  }
 
@@ -290,18 +260,18 @@ public class DualVariantLauncherTest {
 
  @Test
  public void testVariantSwitchStateAndInstallDialogTitles() {
-  assertTrue(LauncherService.computeVariantSwitch(true, true, false, "h2so4", "default"));
-  assertTrue(LauncherService.computeVariantSwitch(true, true, false, "default", "h2so4"));
+  assertFalse(LauncherService.computeVariantSwitch(true, true, false, "h2so4", "default"));
+  assertFalse(LauncherService.computeVariantSwitch(true, true, false, "default", "h2so4"));
   assertFalse(LauncherService.computeVariantSwitch(true, true, false, "default", "default"));
   assertFalse(LauncherService.computeVariantSwitch(true, true, false, "h2so4", "h2so4"));
-  assertFalse("Stale receipt requires full update, not variant switch", LauncherService.computeVariantSwitch(true, true, true, "h2so4", "default"));
-  assertFalse("Fresh install without receipt is not a variant switch", LauncherService.computeVariantSwitch(true, false, false, "h2so4", ""));
-  assertFalse("Unavailable manifest cannot variant switch", LauncherService.computeVariantSwitch(false, true, false, "h2so4", "default"));
+  assertFalse(LauncherService.computeVariantSwitch(true, true, true, "h2so4", "default"));
+  assertFalse(LauncherService.computeVariantSwitch(true, false, false, "h2so4", ""));
+  assertFalse(LauncherService.computeVariantSwitch(false, true, false, "h2so4", "default"));
 
-  assertEquals("Chuyển sang Bản H2SO4", MainActivity.installDialogTitle("h2so4", true));
-  assertEquals("Chuyển sang Bản chuẩn (AmeeVH)", MainActivity.installDialogTitle("default", true));
-  assertEquals("Cài Việt hoá Android — H2SO4", MainActivity.installDialogTitle("h2so4", false));
-  assertEquals("Cài Việt hoá Android — AmeeVH", MainActivity.installDialogTitle("default", false));
+  assertEquals("Cài Việt hoá Android", MainActivity.installDialogTitle("h2so4", true));
+  assertEquals("Cài Việt hoá Android", MainActivity.installDialogTitle("default", true));
+  assertEquals("Cài Việt hoá Android", MainActivity.installDialogTitle("h2so4", false));
+  assertEquals("Cài Việt hoá Android", MainActivity.installDialogTitle("default", false));
  }
 
  @Test
@@ -332,9 +302,9 @@ public class DualVariantLauncherTest {
  public void testGradleVersionAndWebViewUiAssetsContract() throws Exception {
   Path androidRoot = locateAndroidRoot();
   String gradleText = readUtf8(androidRoot.resolve("app/build.gradle"));
-  assertTrue("build.gradle must have versionCode 37", gradleText.contains("versionCode 37"));
-  assertTrue("build.gradle must have versionName '2.3.0'", gradleText.contains("versionName '2.3.0'"));
-  assertFalse("build.gradle must not have old 2.2.2", gradleText.contains("2.2.2"));
+  assertTrue("build.gradle must have versionCode 38", gradleText.contains("versionCode 38"));
+  assertTrue("build.gradle must have versionName '2.3.1'", gradleText.contains("versionName '2.3.1'"));
+  assertFalse("build.gradle must not have old 2.3.0", gradleText.contains("2.3.0"));
 
   Path uiDir = androidRoot.resolve("app/src/main/assets/ui");
   String html = readUtf8(uiDir.resolve("index.html"));
@@ -342,22 +312,22 @@ public class DualVariantLauncherTest {
   String css = readUtf8(uiDir.resolve("ui.css"));
 
   // Version bump checks
-  assertTrue(html.contains("id=\"app-version\">v2.3.0</span>"));
-  assertFalse(html.contains("2.2.2"));
-  assertTrue(js.contains("versionName:'2.3.0',versionCode:37"));
-  assertFalse(js.contains("2.2.2"));
-  assertTrue(js.contains("state.app.versionName || '2.3.0'"));
-  assertTrue(js.contains("state.app.versionCode || 37"));
+  assertTrue(html.contains("id=\"app-version\">v2.3.1</span>"));
+  assertFalse(html.contains("2.3.0"));
+  assertTrue(js.contains("versionName:'2.3.1',versionCode:38"));
+  assertFalse(js.contains("versionName:'2.3.0'"));
+  assertTrue(js.contains("state.app.versionName || '2.3.1'"));
+  assertTrue(js.contains("state.app.versionCode || 38"));
 
   String service = readUtf8(androidRoot.resolve("app/src/main/java/com/stellasora/viethoa/localadb/LauncherService.java"));
-  assertTrue(service.contains("String appVer = \"2.3.0\";"));
-  assertTrue(service.contains("long appCode = 37;"));
+  assertTrue(service.contains("String appVer = \"2.3.1\";"));
+  assertTrue(service.contains("long appCode = 38;"));
 
   JSONObject notices = new JSONObject(readUtf8(uiDir.resolve("notifications.json")));
-  assertEquals("2.3.0", notices.getString("version"));
+  assertEquals("2.3.1", notices.getString("version"));
   JSONObject latest = notices.getJSONArray("announcements").getJSONObject(0);
   assertEquals("release", latest.getString("type"));
-  assertTrue(latest.getString("title").contains("v2.3.0"));
+  assertTrue(latest.getString("title").contains("v2.3.1"));
 
   // CSP & no inline handlers/styles
   assertTrue(html.contains("Content-Security-Policy"));
@@ -373,14 +343,12 @@ public class DualVariantLauncherTest {
   }
   assertEquals("Duplicate HTML IDs: " + dupIds, Collections.emptyList(), dupIds);
 
-  // Two synchronized variant pickers (Overview .install-card and Settings)
-  assertTrue(ids.contains("overview-variant-picker"));
-  assertTrue(ids.contains("settings-variant-picker"));
-  assertEquals(2, countOccurrences(html, "data-variant-choice=\"default\""));
-  assertEquals(2, countOccurrences(html, "data-variant-choice=\"h2so4\""));
-  assertTrue(html.indexOf("id=\"overview-variant-picker\"") < html.indexOf("id=\"main-action\""));
-  assertTrue(html.contains("Bản chuẩn (AmeeVH)"));
-  assertTrue(html.contains("Bản H2SO4"));
+  // Unified single-edition UI: NO AmeeVH/H2SO4 variant pickers
+  assertFalse(ids.contains("overview-variant-picker"));
+  assertFalse(ids.contains("settings-variant-picker"));
+  assertEquals(0, countOccurrences(html, "data-variant-choice="));
+  assertFalse(html.contains("Bản H2SO4"));
+  assertFalse(html.contains("Bản chuẩn (AmeeVH)"));
 
   // Every local <img src="..."> in index.html must exist on disk
   Matcher imgMatcher = Pattern.compile("<img[^>]+\\ssrc=\"([^\"]+)\"").matcher(html);
@@ -390,10 +358,9 @@ public class DualVariantLauncherTest {
   }
 
   // JS & CSS wiring checks
-  assertTrue(js.contains("setTranslationVariant"));
-  assertTrue(js.contains("Chuyển sang Bản H2SO4"));
-  assertTrue(js.contains("Chuyển sang Bản AmeeVH"));
-  assertTrue(js.contains("Cài Việt hoá (H2SO4)"));
+  assertFalse(js.contains("Chuyển sang Bản H2SO4"));
+  assertFalse(js.contains("Chuyển sang Bản AmeeVH"));
+  assertFalse(js.contains("Cài Việt hoá (H2SO4)"));
   assertTrue(css.contains(".variant-picker-row"));
   assertTrue(css.contains(".variant-segment"));
   assertTrue(ids.contains("manual-port-overlay"));

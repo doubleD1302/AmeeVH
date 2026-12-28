@@ -219,11 +219,7 @@ public final class MainActivity extends Activity implements LauncherService.List
  }
 
  static String installDialogTitle(String selectedVariant, boolean variantSwitch) {
-  String norm = Store.normalizeVariant(selectedVariant);
-  if (variantSwitch) {
-   return "Chuyển sang " + Store.variantLabel(norm);
-  }
-  return "Cài Việt hoá Android — " + Store.variantShortLabel(norm);
+  return "Cài Việt hoá Android";
  }
 
  private static boolean trusted(Uri uri) {
@@ -451,12 +447,9 @@ public final class MainActivity extends Activity implements LauncherService.List
      String title = action.equals("install") ? installDialogTitle(selectedVariant, variantSwitch)
        : action.equals("restore") ? "Tạm gỡ VH (về bản gốc Yostar)" : "Phục hồi thao tác";
      String text = action.equals("install")
-       ? ("Gói cài đặt: " + Store.variantLabel(selectedVariant) + ".\n"
-         + (cacheReady
+       ? (cacheReady
            ? "Đã tải sẵn 100% tệp trong máy — bước này sẽ cài trực tiếp không cần tải lại qua mạng (chỉ cần Wi-Fi giữ Local ADB)."
-           : variantSwitch
-             ? "Các tệp dùng chung đã xác minh SHA256 trong bộ nhớ đệm sẽ được tái sử dụng ngay không cần tải lại."
-             : "Chỉ cài các tệp Android khớp phiên bản và SHA256. Gói Windows sẽ bị từ chối."))
+           : "Chỉ cài các tệp Android khớp phiên bản và SHA256. Gói Windows sẽ bị từ chối.")
        : action.equals("restore") ? "Tạm gỡ bản Việt hoá: đối chiếu toàn bộ tệp game với bảng kê gốc ss_and.mani (MD5), đưa game về bản gốc chuẩn Yostar và dọn bộ nhớ tạm cập nhật (Temporary_Store) để tránh lỗi Patch file verification failed."
        : "Đọc nhật ký và phục hồi thao tác bị ngắt. Không dùng backup của thiết bị khác.";
      dialogBuilder()

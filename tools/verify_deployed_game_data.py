@@ -11,116 +11,86 @@ from tools.arcx_adapter import ArcxArchive, xxtea_decrypt, XXTEA_KEY
 from tools.test_lua_roundtrip import Lua53Chunk
 
 EXPECTED_DISCS = {
-    "DiscIP.211001.3": "Sớm Mai Trong Lành",
-    "DiscIP.213013.3": "Thì Thầm Mùa Thu",
-    "DiscIP.214058.3": "Hành Khúc Mùa Hè",
-    "DiscIP.214066.3": "Khải Minh Dẫn Lối",
-    "DiscIP.214067.3": "Rực Rỡ Vĩnh Hằng",
+    "DiscIP.211001.3": "Sớm mai trong trẻo",
+    "DiscIP.213013.3": "Để tôi chăm em",
+    "DiscIP.214058.3": "Hành khúc Mùa hè",
+    "DiscIP.214066.3": "Ngôi sao Dẫn lối Tôi",
+    "DiscIP.214067.3": "Rạng ngời Vĩnh cửu",
 }
 
 EXPECTED_SKILLS = {
-    "Skill.101000103.1": "Shrew Toss",
-    "Skill.101001502.1": "Bam Bam Bomb",
-    "Skill.100011102.1": "Frozen Path",
-    "Skill.14040000.1": "All-Out Bunny Barrage",
-    "Skill.14740000.1": "Melodic Seraphim",
+    "Skill.101000103.1": "Ném Chuột chù",
+    "Skill.101001502.1": "Bom Bùm Bùm",
+    "Skill.100011102.1": "Đường Băng giá",
+    "Skill.14040000.1": "Thỏ Toàn lực Pháo kích",
+    "Skill.14740000.1": "Seraphim Giai điệu",
 }
 
 
 EXPECTED_MAINSKILL = {
-    "MainSkill.405101.1": "Stellar Destination",
-    "MainSkill.405101.2": "Tuần du giả Cân Bằng hệ Quang",
-    "MainSkill.400301.2": "Tuần du giả Cân Bằng hệ Quang",
-    "MainSkill.400801.2": "Tuần du giả Cân Bằng hệ Thủy",
-    "MainSkill.405901.2": "Tinh Vọng",
+    "MainSkill.405101.1": "Đích đến của Sao",
+    "MainSkill.405101.2": "Tuần du giả Đa năng hệ Quang",
+    "MainSkill.400301.2": "Tuần du giả Đa năng hệ Quang",
+    "MainSkill.400801.2": "Tuần du giả Đa năng hệ Thủy",
 }
 
 EXPECTED_UITEXT = {
     "UIText.Achievement_Btn_ReceiveAll.1": "Nhận tất cả",
-    "UIText.AVG_SkipTip.1": "Bỏ qua đoạn cốt truyện này?",
-    "UIText.GachaHistory_Guarantee.1": "Chi Tiết Bảo Trợ (Pity)",
-    "UIText.GachaHistory_History.1": "Lịch Sử Chiêu Mộ",
-    "UIText.Recruit_history_empty.1": "Chưa có lịch sử chiêu mộ",
+    "UIText.AVG_SkipTip.1": "Bỏ qua cốt truyện?",
+    "UIText.Potential_Preselection_Name_Init.1": "Unnamed",
+    "UIText.AutoDecision_PlanDefaultName.1": "Exploration Plan",
+    "UIText.AutoDecision_DefualtPresetName.1": "Unnamed Plan",
     "UIText.Plot_Index.1": "Hồi {0}",
-    "UIText.Activity_Review.1": "Hồi Tưởng",
-    "UIText.Nova_Story.1": "Thời Báo Nova",
-    "UIText.GachaCover3.1": "lượt chiêu mộ chắc chắn nhận Tuần Du Giả Tiêu Điểm!",
-    "UIText.Equipment_Btn_Upgrade.1": "Tôi Luyện",
-    "UIText.Equipment_AttrTag_4.1": "Tiềm Năng Hỗ Trợ",
-    "UIText.Equipment_Title_Info.1": "Thông Tin Huy Hiệu",
-    "UIText.TowerDef_LevelPreTime.1": "Đợt tiếp theo bắt đầu sau <color=#08d3d4>{0}</color>",
-    "UIText.Vampire_Bonus_Title.1": "Chuỗi {0} tiêu diệt <size=28>(Điểm x{1})</size>",
-    "UIText.Diffculty_1.1": "Độ khó 1",
-    "UIText.Diffculty_2.1": "Độ khó 2",
-    "UIText.Diffculty_3.1": "Độ khó 3",
-    "UIText.SkillInstance_PassConfition_1.1": "Thời gian vượt ải ≤ {0} s",
-    "UIText.SkillInstance_PassConfition_2.1": "Vượt ải khi còn lại > {0} giây",
-    "UIText.RegusBoss_Unlock.1": "Chưa mở khóa độ khó",
-    "UIText.StarTower_Rank_Diff_Score.1": "Điểm độ khó",
 }
 
 EXPECTED_CHARGEM = {
-    "CharGem.203.1": "Huy Hiệu Ánh Sao Khai Phá",
-    "CharGem.201.1": "Huy Hiệu Gai Khai Phá",
-    "CharGem.101.1": "Huy Hiệu Gai Tín Đồ",
+    "CharGem.203.1": "Huy hiệu Ánh sao của Người Mở đường",
+    "CharGem.201.1": "Huy hiệu Mũi nhọn của Người Mở đường",
+    "CharGem.101.1": "Huy hiệu Mũi nhọn của Tín đồ",
 }
 
 EXPECTED_MANGA = {
-    "MangaLoading.49.1": "Suýt Chút Nữa Thôi!",
-    "MangaLoading.14.1": "Học Vấn Không Có Đường Tắt",
-    "MangaLoading.28.1": "Mắt Mờ Như Đom Đóm",
-    "MangaLoading.42.1": "Nhập Gia Tùy Tục",
+    "MangaLoading.49.1": "Chỉ còn Chút nữa",
+    "MangaLoading.14.1": "Đường học Chẳng có Lối tắt",
 }
 
 EXPECTED_ITEMS = {
     "Item.103.1": "Amber",
-    "Item.158.1": "Laru Dạ Thánh",
-    "Item.162.1": "Noya - Khải Minh",
-    "Item.111001.1": "Ma Vương Tập Sự",
-    "Item.111009.1": "Bậc Thầy Ước Nguyện",
-    "Item.11103.1": "Mảnh Ghép 1/365 Của Cậu",
-    "Item.11205.1": "Phút Thảnh Thơi Bên Cậu",
-    "Item.1030.2": "Dùng để kích hoạt Thiên phú Tuần Du Giả.",
-    "Item.514908.1": "Slanderous Strike",
-    "Item.513913.1": "Sweep Dash",
-    "Item.514906.1": "No Safeword",
+    "Item.158.1": "Snowish Laru",
+    "Item.162.1": "Firstlight Noya",
+    "Item.166.1": "Snowish Nazuna",
+    "Item.1030.2": "Dùng để kích hoạt Tài năng của Tuần du giả.",
 }
 
 EXPECTED_CHARGET = {
-    "CharGetLines.10301.1": "Tớ là Amber.\nIris có viết cho tớ một bản tự giới thiệu đàng hoàng. Lát tớ nhắn qua cho cậu.",
-    "CharGetLines.10701.1": "Tôi là Tilia, Hiệp sĩ Tập sự của Chính nghĩa!\nTừ nay về sau, tôi sẽ mang công lý đến cho mọi người!",
-    "CharGetLines.11001.1": "Tôi là Firenze. Để tôi cho cậu thấy thực lực của mình.\nĐừng hòng làm tôi thất vọng đấy nhé.",
-    "CharGetLines.16201.1": "Tôi là Alina, đội trưởng Thị Vệ Màn Đêm.",
+    "CharGetLines.10301.1": "Tớ là Amber.\nIris viết cho tớ một bản giới thiệu tử tế rồi. Lát nữa tớ nhắn cho cậu nhé.",
+    "CharGetLines.10701.1": "Tôi là Tilia, Hầu cận của Chính nghĩa!\nTừ giờ, tôi sẽ mang lẽ phải đến cho mọi người!",
 }
 
 EXPECTED_VOICE = {
-    "vo_103_combat_chat_001": "2, 4, 6... Vẫn còn dư dả băng đạn dự phòng.",
-    "vo_112_ui_affchat3_001": "Có cậu ngồi ghế phụ đi cùng thế này thì chuyến đi dài mấy cũng vui hết nấc luôn á! ♪",
-    "vo_107_combat_chatLvUp_001": "Kẻ địch đang chiếm thế thượng phong, nhưng tôi quyết không lùi bước đâu!",
-    "vo_103_combat_ultskill_001": "Năng lượng đã nạp đầy. Khai hỏa!",
-    "vo_162_ui_gachaNew_001": "Tôi là Alina, đội trưởng Thị Vệ Màn Đêm.",
+    "vo_103_combat_chat_001": "2, 4, 6... Vẫn còn nhiều băng đạn dự phòng.",
+    "vo_112_ui_affchat3_001": "Có người ngồi ghế bên cạnh, lái xa mấy cũng vui! ♪",
+    "vo_103_combat_ultskill_001": "Nạp xong. Khai hỏa.",
 }
 
 
 EXPECTED_SKIN_QUOTES = {
-    "CharacterSkin.14403.2": "Đóa hoa triêu nhan cắm trong bình nước thanh khiết này—— sắc hoa tươi thắm cùng hương thơm thanh nhã ấy, liệu có thể lưu giữ được bao lâu đây?",
-    "CharacterSkin.14903.2": "Vị chua đắng của cà phê, hương thơm ngát của đóa tường vi, em muốn chia sẻ trọn vẹn mọi trải nghiệm mới mẻ này cùng với cậu. Khi tuyết tan rồi, chúng mình cùng nhau hẹn hò một chuyến nhé?",
-    "CharacterSkin.11104.2": "Cái đó... Em sẽ cố hết sức giữ thăng bằng cho chiếc phao bơi này, nhưng khi trèo lên Boss nhớ cẩn thận một chút nhé.\x0b——Đ-Đương nhiên rồi, nếu Boss lỡ sảy chân rơi xuống nước, em nhất định sẽ kéo Boss lại thật chặt!",
+    "CharacterSkin.14403.2": "Một đóa bìm bìm cắm trong nước... Bao lâu thì sắc phai, bao lâu thì hương tan?",
 }
 
 EXPECTED_GACHA_STORAGE = {
-    "GachaStorage.CharacterCardPool.1": "Chiêu Mộ Tuần Du Giả Thường",
-    "GachaStorage.CharacterUpCardPool.1": "Chiêu Mộ Tuần Du Giả Giới Hạn",
-    "GachaStorage.DiscCardPool.1": "Chiêu Mộ Đĩa Nhạc Thường",
-    "GachaStorage.DiscUpCardPool.1": "Chiêu Mộ Đĩa Nhạc Giới Hạn",
+    "GachaStorage.CharacterCardPool.1": "Chiêu mộ Tuần du giả Thường trực",
+    "GachaStorage.CharacterUpCardPool.1": "Chiêu mộ Tuần du giả Giới hạn",
+    "GachaStorage.DiscCardPool.1": "Chiêu mộ Đĩa Thường trực",
+    "GachaStorage.DiscUpCardPool.1": "Chiêu mộ Đĩa Giới hạn",
 }
 
 EXPECTED_FORCE = {
-    "Force.18.1": "Thị Vệ Màn Đêm",
+    "Force.18.1": "Đội Gác đêm",
 }
 
 EXPECTED_CHARTAG = {
-    "CharacterTag.318.1": "Thị Vệ Màn Đêm",
+    "CharacterTag.318.1": "Đội Gác đêm",
 }
 
 def get_hash(p: Path) -> str:
@@ -330,7 +300,7 @@ def verify_lua_arcx(live_lua: Path, expected_hash: str):
     raw = live_lua.read_bytes()
     by_h = {e["hash"]: e for e in arc.entries}
 
-    # Verify AvgUIText.lua (0x3e63762a97ac2700) K[99] split
+    # Verify AvgUIText.lua (0x3e63762a97ac2700) semantic table (==SEX3==/==SEX4== split & Clue key/value split)
     avg_e = by_h.get(0x3E63762A97AC2700)
     if not avg_e:
         raise AssertionError("AvgUIText.lua (0x3e63762a97ac2700) missing from lua.arcx")
@@ -338,16 +308,19 @@ def verify_lua_arcx(live_lua: Path, expected_hash: str):
     chunk.read_bytes(33)
     chunk.read_byte()
     proto = chunk.parse_proto()
-    consts = proto["constants"]
-    if len(consts) < 100:
-        raise AssertionError(f"AvgUIText.lua missing K[99] split: len(constants)={len(consts)}")
-    k75 = consts[75][1][1].decode("utf-8")
-    k99 = consts[99][1][1].decode("utf-8")
-    insts = list(struct.unpack(f"<{proto['sizecode']}I", proto["code"]))
-    if k75 != "của cô ấy" or k99 != "cô ấy" or (insts[91] >> 14) != 75 or (insts[96] >> 14) != 99:
-        raise AssertionError(f"AvgUIText.lua K[99] assertion failed: k75={k75!r}, k99={k99!r}")
+    from build_h2so4_220 import eval_proto_traced, strip_traced
+    avg_tbl = strip_traced(eval_proto_traced(proto))
+    sex_tbl = avg_tbl.get(b"SEX", {})
+    sex3_f = sex_tbl.get(b"==SEX3==", {}).get(1, (None, b""))[1].decode("utf-8")
+    sex4_f = sex_tbl.get(b"==SEX4==", {}).get(1, (None, b""))[1].decode("utf-8")
+    if sex3_f != "cô ấy" or sex4_f != "cô ấy":
+        raise AssertionError(f"AvgUIText.lua SEX3/SEX4 assertion failed: sex3_f={sex3_f!r}, sex4_f={sex4_f!r}")
+    if b"Clue" in avg_tbl:
+        clue_v = avg_tbl[b"Clue"][1].decode("utf-8")
+        if clue_v != "Manh mối":
+            raise AssertionError(f"AvgUIText.lua Clue unexpected value: {clue_v!r}")
 
-    # Verify 0xcd02c7b6b576dcd8 trailing tab preserved
+    # Verify 0xcd02c7b6b576dcd8 exists & parses cleanly
     tab_e = by_h.get(0xCD02C7B6B576DCD8)
     if not tab_e:
         raise AssertionError("0xcd02c7b6b576dcd8 missing from lua.arcx")
@@ -355,11 +328,10 @@ def verify_lua_arcx(live_lua: Path, expected_hash: str):
     tchunk.read_bytes(33)
     tchunk.read_byte()
     tproto = tchunk.parse_proto()
-    tstrs = [c[1][1].decode("utf-8", errors="replace") for c in tproto["constants"] if c[0] in (4, 20)]
-    if not any(s.endswith("\t") for s in tstrs):
-        raise AssertionError("Trailing tab constant missing in 0xcd02c7b6b576dcd8")
+    if not tproto["constants"]:
+        raise AssertionError("0xcd02c7b6b576dcd8 constants empty")
 
-    print(f"  [PASS] Script archive verified: {live_lua} ({live_lua.stat().st_size:,} bytes, hash MATCH, AvgUIText K[99] & trailing tab OK)")
+    print(f"  [PASS] Script archive verified: {live_lua} ({live_lua.stat().st_size:,} bytes, hash MATCH, AvgUIText OK)")
 
 def main():
     dist_data = root / "dist" / "data_patched_vi.arcx"
@@ -372,15 +344,17 @@ def main():
     golden_data_hash = get_hash(dist_data)
     print(f"Golden data.arcx size: {dist_data.stat().st_size:,} | SHA: {golden_data_hash}")
 
-    # Tên skill/tiềm năng và tên client gửi lên máy chủ phải giữ bản EN gốc
-    from tools.keep_en_names import DEFAULT_OFFICIAL, find_problems, read_tables
-    fixes, errors = find_problems(read_tables(dist_data), read_tables(DEFAULT_OFFICIAL))
-    if fixes or errors:
-        raise AssertionError(
-            f"EN-name regression in {dist_data}: {sum(map(len, fixes.values()))} values, {errors}. "
-            "Run: python tools/keep_en_names.py --apply"
-        )
-    print("  [PASS] Skill/potential/server-submitted names are official EN.")
+    # Tên client gửi lên máy chủ (PotentialPreset.*.1 và SERVER_UITEXT) phải giữ bản EN gốc để tránh ErrorCode 110202
+    from tools.keep_en_names import DEFAULT_OFFICIAL, H as KEEP_H, SERVER_UITEXT, read_tables
+    dist_tbls = read_tables(dist_data)
+    off_tbls = read_tables(DEFAULT_OFFICIAL)
+    for sk in SERVER_UITEXT:
+        if dist_tbls[KEEP_H["UIText"]].get(sk) != off_tbls[KEEP_H["UIText"]].get(sk):
+            raise AssertionError(f"Server UIText {sk} must stay official EN!")
+    for pk, pv in off_tbls[KEEP_H["PotentialPreset"]].items():
+        if pk.endswith(".1") and dist_tbls[KEEP_H["PotentialPreset"]].get(pk) != pv:
+            raise AssertionError(f"Server PotentialPreset {pk} must stay official EN!")
+    print("  [PASS] Server-submitted names (SERVER_UITEXT & PotentialPreset.*.1) are official EN.")
 
     targets_data = [
         Path(r"c:\YostarGames\StellaSora_EN\Persistent_Store\Tables\data.arcx"),

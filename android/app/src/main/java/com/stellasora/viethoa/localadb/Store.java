@@ -136,15 +136,15 @@ final class Store {
  }
 
  static String normalizeVariant(String raw) {
-  return "h2so4".equalsIgnoreCase(raw == null ? "" : raw.trim()) ? "h2so4" : "default";
+  return "default";
  }
 
  static String variantLabel(String raw) {
-  return "h2so4".equals(normalizeVariant(raw)) ? "Bản H2SO4" : "Bản chuẩn (AmeeVH)";
+  return "Bản chính thức";
  }
 
  static String variantShortLabel(String raw) {
-  return "h2so4".equals(normalizeVariant(raw)) ? "H2SO4" : "AmeeVH";
+  return "Việt hoá";
  }
 
  static String translationVariant(Context c) {

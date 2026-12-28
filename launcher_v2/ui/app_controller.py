@@ -1856,11 +1856,7 @@ class AppController(QObject):
         target_variant = normalize_translation_variant(
             self._channel.get("variant", self.cm.get("translation_variant", "default"))
         )
-        confirm_lbl = (
-            ("Chuyển sang Bản H2SO4" if target_variant == "h2so4" else "Chuyển sang Bản AmeeVH")
-            if state.get("is_variant_switch")
-            else "Cài bản dịch"
-        )
+        confirm_lbl = "Cài bản dịch"
         pref_shortcut = bool(self.cm.get("create_desktop_shortcut", True))
         cd = ConfirmationDialog(
             "CÀI / CẬP NHẬT VIỆT HÓA",
@@ -1918,13 +1914,12 @@ class AppController(QObject):
                         raise RuntimeError("Không còn bản Việt hoá mới hơn: " + str(rechecked.get("message")))
                 r = self._engine().install(root, payload, operation_id=op, event_cb=cb)
                 inst_var = normalize_translation_variant(r.get("translation_variant", target_variant))
-                var_label = TRANSLATION_VARIANT_LABELS[inst_var]
                 return {
                     "game": self._detected(),
                     "version": r.get("version"),
                     "translation_variant": inst_var,
                     "files_count": r.get("files_count"),
-                    "message": f"Đã nạp thành công {r['files_count']} tệp {var_label} ({r['version']}).",
+                    "message": f"Đã nạp thành công {r['files_count']} tệp Việt hoá ({r['version']}).",
                 }
 
         self._start_operation(

@@ -12,22 +12,21 @@ from typing import Any
 
 from .safety import atomic_json
 
-LAUNCHER_VERSION = "2.3.0"
+LAUNCHER_VERSION = "2.3.1"
 SUPPORT_DONATION_ENABLED: bool = False
 DEFAULT_GITHUB_REPO = "doubleD1302/AmeeVH"
 DEFAULT_GITHUB_BRANCH = "main"
 APP_DATA_DIR_NAME = "StellaSora_VietHoa_Launcher"
 LEGACY_APP_DATA_DIR_NAME = "StellaSora_Launcher_Candidate_r02"
 VALID_GRAPHICS_MODES = ("auto", "software", "noblur")
-VALID_TRANSLATION_VARIANTS = ("default", "h2so4")
+VALID_TRANSLATION_VARIANTS = ("default",)
 TRANSLATION_VARIANT_LABELS: dict[str, str] = {
-    "default": "Bản chuẩn (AmeeVH)",
-    "h2so4": "Bản H2SO4",
+    "default": "Bản chính thức",
 }
 
 
 def normalize_translation_variant(value: object) -> str:
-    return "h2so4" if str(value or "").strip().lower() == "h2so4" else "default"
+    return "default"
 
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -246,9 +245,8 @@ class ConfigManager:
                 self.warnings.append(f"Chế độ đồ họa không hợp lệ ({gm!r}); đặt lại về 'auto'.")
             cfg["graphics_mode"] = "auto"
         tv = cfg.get("translation_variant")
-        if not isinstance(tv, str) or tv.strip().lower() not in VALID_TRANSLATION_VARIANTS:
-            if tv is not None:
-                self.warnings.append(f"Bản dịch không hợp lệ ({tv!r}); đặt lại về 'default'.")
+        if tv is not None and (not isinstance(tv, str) or tv.strip().lower() not in ("default", "h2so4")):
+            self.warnings.append(f"Bản dịch không hợp lệ ({tv!r}); đặt lại về 'default'.")
         cfg["translation_variant"] = normalize_translation_variant(tv)
         try:
             migrate_github_channel(cfg)

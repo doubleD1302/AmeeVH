@@ -16,7 +16,7 @@ import javax.net.ssl.SSLHandshakeException;
 /** HTTPS-only metadata, explicit Android contracts, and size/hash-bound resumable downloads. */
 final class ChannelClient {
  interface Progress { void update(String text, int percent); }
- static final String USER_AGENT = "StellaSora-Android-LocalADB/2.3.0";
+ static final String USER_AGENT = "StellaSora-Android-LocalADB/2.3.1";
  private static final long RELEASE_CACHE_TTL_MS = 15L * 60L * 1000L;
  private static final int DOWNLOAD_MAX_ATTEMPTS = 8;
  private final Context context;
@@ -220,9 +220,6 @@ final class ChannelClient {
  }
 
  static JSONObject findManifestAsset(JSONObject r, String variant) throws Exception {
-  if ("h2so4".equals(Store.normalizeVariant(variant))) {
-   return findAsset(r, "android_patch_manifest_h2so4.json");
-  }
   return findAsset(r, "android_patch_manifest.json", "stella_android_manifest.json");
  }
 

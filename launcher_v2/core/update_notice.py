@@ -52,13 +52,12 @@ _FALLBACK_HTTP_FAMILY = (
 )
 
 _VARIANT_LABELS: dict[str, str] = {
-    "default": "Bản chuẩn (AmeeVH)",
-    "h2so4": "Bản H2SO4",
+    "default": "Bản chính thức",
 }
 
 
 def _normalize_variant(value: Any) -> str:
-    return "h2so4" if str(value or "").strip().lower() == "h2so4" else "default"
+    return "default"
 
 
 def _get_error_catalog():
@@ -437,13 +436,12 @@ def translation_state(sync, game) -> dict[str, Any]:
             "version_note": version_note,
         }
     if not receipt:
-        fresh_prefix = f"Bản Việt hoá ({target_label}): {version}" if selected_variant == "h2so4" else f"Bản Việt hoá: {version}"
         return {
             "available": False,
             "can_install": True,
             "is_variant_switch": False,
             "target_variant": selected_variant,
-            "message": f"{fresh_prefix}. Chưa có biên bản cài để đối chiếu phiên bản. {version_note}",
+            "message": f"Bản Việt hoá: {version}. Chưa có biên bản cài để đối chiếu phiên bản. {version_note}",
             "version": version,
             "version_note": version_note,
         }
@@ -451,18 +449,6 @@ def translation_state(sync, game) -> dict[str, Any]:
     if version_parts(version) is None or version_parts(current) is None:
         return _blocked("E-MANIFEST-VERSION", f"Đã cài {current!r}, bảng kê {version!r}", target_variant=selected_variant)
     installed_variant = _normalize_variant(receipt.get("translation_variant"))
-    installed_label = _VARIANT_LABELS[installed_variant]
-    if selected_variant != installed_variant:
-        return {
-            "available": True,
-            "can_install": True,
-            "is_variant_switch": True,
-            "target_variant": selected_variant,
-            "installed_variant": installed_variant,
-            "version": version,
-            "version_note": version_note,
-            "message": f"Đang dùng {installed_label} ({current}) — sẵn sàng chuyển sang {target_label} ({version}). {version_note}",
-        }
     if newer(version, current):
         return {
             "available": True,

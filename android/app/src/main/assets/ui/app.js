@@ -19,7 +19,7 @@
     officialUpdate:{checked:false,updateAvailable:false,vhModified:false,needsRestore:false,localGameVersion:'',localResourceVersion:'',latestGameVersion:'',latestResourceVersion:'',checkedAt:0},
     guard:{shortcutPinned:false,shortcutPinnedByOs:false,shortcutCallbackReceived:false,shortcutPinAttempts:0,canPinShortcut:true,notificationsEnabled:true,wirelessDebuggingState:-1,pendingRestore:false,oemFamily:'generic'},
     support:{methods:[]},
-    app:{versionName:'2.3.0',versionCode:37,variant:'localadb',theme:'system',resolvedTheme:'light'}
+    app:{versionName:'2.3.1',versionCode:38,variant:'localadb',theme:'system',resolvedTheme:'light'}
   };
 
   let state = initial, currentPage = 'overview';
@@ -232,24 +232,15 @@
   }
 
   function normalizeVariant(raw) {
-    return String(raw || '').trim().toLowerCase() === 'h2so4' ? 'h2so4' : 'default';
+    return 'default';
   }
   function variantLabel(raw) {
-    return normalizeVariant(raw) === 'h2so4' ? 'Bản H2SO4' : 'Bản chuẩn (AmeeVH)';
+    return 'Bản chính thức';
   }
   function variantShortLabel(raw) {
-    return normalizeVariant(raw) === 'h2so4' ? 'H2SO4' : 'AmeeVH';
+    return 'Việt hoá';
   }
-  function applyVariantSelection(rawVariant, busy) {
-    const v = normalizeVariant(rawVariant);
-    document.querySelectorAll('[data-variant-choice]').forEach(btn => {
-      const active = btn.dataset.variantChoice === v;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', String(active));
-      btn.disabled = !!busy;
-    });
-    text('settings-variant-note', variantLabel(v));
-  }
+  function applyVariantSelection(rawVariant, busy) {}
   function normalizeDownloadNetwork(raw) {
     const t = String(raw || '').trim().toLowerCase();
     if (t === 'cellular' || t === '5g' || t === '4g') return 'cellular';
@@ -456,8 +447,7 @@
       if (state.game.noData) return {action:'launchGame',caption:'Mở game tải dữ liệu',icon:'play',note:'Mở Stella Sora 1 lần rồi quay lại.'};
       return {action:'detect',caption:'Tìm và kiểm tra game',icon:'search',note:'Quét tìm Stella Sora trên điện thoại.'};
     }
-    const selVar = normalizeVariant((state.payload && state.payload.selectedVariant) || (state.config && state.config.translationVariant));
-    if (!state.payload.available) return {action:'sync',caption:selVar === 'h2so4' ? 'Đồng bộ gói Android (H2SO4)' : 'Đồng bộ gói Android',icon:'refresh',note:'Tải danh sách ' + variantLabel(selVar) + ' từ GitHub.'};
+    if (!state.payload.available) return {action:'sync',caption:'Đồng bộ gói Android',icon:'refresh',note:'Tải danh sách gói Việt hoá từ GitHub.'};
     if (!state.payload.compatible) {
       if (state.payload.mismatchKind === 'game_older') {
         const tgt = state.payload.supportedGameVersion ? ('v' + state.payload.supportedGameVersion) : 'bản mới';
@@ -481,36 +471,27 @@
       }
       return {action:'sync',caption:'Kiểm tra gói mới',icon:'refresh',note:state.payload.reason || 'Gói chưa khớp phiên bản game trên máy.'};
     }
-    const activeVar = normalizeVariant((state.payload && state.payload.manifestVariant) || selVar);
     if (!state.receipt.present) {
       return {
         action:'install',
-        caption: activeVar === 'h2so4' ? 'Cài Việt hoá (H2SO4)' : 'Cài Việt hoá ngay',
+        caption:'Cài Việt hoá ngay',
         icon:'download',
-        note:'Thoát hẳn game rồi bấm cài ' + variantLabel(activeVar) + '.'
-      };
-    }
-    if (state.payload.variantSwitch) {
-      return {
-        action:'install',
-        caption: activeVar === 'h2so4' ? 'Chuyển sang Bản H2SO4' : 'Chuyển sang Bản AmeeVH',
-        icon:'refresh',
-        note:'Đang cài ' + variantShortLabel(state.receipt.variant || state.payload.installedVariant) + ' — thoát hẳn game rồi bấm để chuyển nhanh.'
+        note:'Thoát hẳn game rồi bấm cài bản Việt hoá.'
       };
     }
     if (state.payload.updateAvailable || state.receipt.stale) {
       return {
         action:'install',
-        caption: activeVar === 'h2so4' ? 'Cập nhật Việt hoá (H2SO4)' : 'Cập nhật Việt hoá',
+        caption:'Cập nhật Việt hoá',
         icon:'download',
         note:'Đã có bản dịch mới. Thoát game rồi bấm.'
       };
     }
     return {
       action:'install',
-      caption: activeVar === 'h2so4' ? 'Cài lại Việt hoá (H2SO4)' : 'Cài lại Việt hoá',
+      caption:'Cài lại Việt hoá',
       icon:'check',
-      note: variantLabel(state.receipt.variant || activeVar) + ' đã mới nhất — có thể Mở game ngay!'
+      note:'Bản Việt hoá đã mới nhất — có thể Mở game ngay!'
     };
   }
 
@@ -544,19 +525,13 @@
     applyDownloadNetworkSelection((state.config && state.config.downloadNetwork) || (state.network && state.network.downloadNetwork) || 'auto', state.busy);
 
     const adb = state.adb, game = state.game, p = state.payload, gh = state.github, off = state.officialUpdate || {}, grd = state.guard || {}, rc = state.receipt || {};
-    const instShort = variantShortLabel(rc.variant || p.installedVariant || 'default');
-    const pkgShort = variantShortLabel(p.manifestVariant || (state.config && state.config.translationVariant) || 'default');
-    text('variant-cache-hint', rc.present
-      ? (p.variantSwitch ? ('Đang cài ' + instShort + ' → Chuyển nhanh') : ('Đang cài: ' + instShort))
-      : 'Chuyển nhanh 2 chiều');
 
     // Hero status pill
     const heroPill = $('hero-status-pill');
     if (heroPill) {
       let hCls = 'hero-pill', hTxt = 'Chưa kết nối ADB';
       if (off.needsRestore) { hCls += ' danger'; hTxt = 'Cần Tạm gỡ VH!'; }
-      else if (rc.present && !rc.stale && p.variantSwitch) { hCls += ' ok'; hTxt = 'Đang cài ' + (rc.version || '') + ' · ' + instShort; }
-      else if (rc.present && !rc.stale && !p.updateAvailable) { hCls += ' ok'; hTxt = 'Việt hoá ' + (rc.version || '') + ' · ' + instShort; }
+      else if (rc.present && !rc.stale && !p.updateAvailable) { hCls += ' ok'; hTxt = 'Việt hoá ' + (rc.version || ''); }
       else if (rc.present && (rc.stale || p.updateAvailable)) { hCls += ' warn'; hTxt = 'Có bản dịch mới'; }
       else if (adb.connected && game.versionsKnown) { hCls += ' ok'; hTxt = 'Game v' + (game.gameVersion || '') + ' · Sẵn sàng'; }
       else if (adb.connected) { hCls += ' ok'; hTxt = 'Local ADB đã nối'; }
@@ -568,9 +543,9 @@
 
     const verChip = $('payload-ver-chip');
     if (verChip) {
-      if (rc.present && !rc.stale && !p.updateAvailable) { verChip.className = 'ver-chip ok'; verChip.textContent = 'Đã cài ' + (rc.version || '') + ' · ' + instShort; }
-      else if (rc.present) { verChip.className = 'ver-chip warn'; verChip.textContent = 'Đã cài ' + (rc.version || '') + ' · ' + instShort; }
-      else if (p.available && (p.version || gh.translationVersion)) { verChip.className = 'ver-chip'; verChip.textContent = 'Gói ' + (p.version || gh.translationVersion) + ' · ' + pkgShort; }
+      if (rc.present && !rc.stale && !p.updateAvailable) { verChip.className = 'ver-chip ok'; verChip.textContent = 'Đã cài ' + (rc.version || ''); }
+      else if (rc.present) { verChip.className = 'ver-chip warn'; verChip.textContent = 'Đã cài ' + (rc.version || ''); }
+      else if (p.available && (p.version || gh.translationVersion)) { verChip.className = 'ver-chip'; verChip.textContent = 'Gói ' + (p.version || gh.translationVersion); }
       else { verChip.className = 'ver-chip'; verChip.textContent = 'Android'; }
     }
 
@@ -627,7 +602,7 @@
         const isReady = !!pc.ready;
         preloadStrip.classList.toggle('ready', isReady);
         if (isReady) {
-          text('preload-title', '✓ Đã tải sẵn gói ' + (pc.version || p.version || '') + ' (' + pkgShort + ')');
+          text('preload-title', '✓ Đã tải sẵn gói ' + (pc.version || p.version || ''));
           text('preload-sub', 'Cài qua Local ADB không cần tải lại — chỉ cần bật Wi-Fi lúc cài.');
           if (preloadBtn) preloadBtn.hidden = true;
         } else {
@@ -671,7 +646,7 @@
 
     let payloadText = p.reason || 'Chưa có gói Android.';
     if (p.available && p.compatible) {
-      payloadText = (p.version || gh.translationVersion || '') + ' · ' + variantLabel(p.manifestVariant || state.config.translationVariant) + (p.fileCount ? ' · ' + p.fileCount + ' tệp' : '');
+      payloadText = (p.version || gh.translationVersion || '') + (p.fileCount ? ' · ' + p.fileCount + ' tệp' : '');
     }
     text('payload-details', payloadText);
     text('operation-details', state.message || 'Chưa có thao tác');
@@ -752,11 +727,11 @@
 
     const lines = [gh.message || 'Chưa đồng bộ.'];
     lines.push('Thông báo: ' + statusLabel(gh.announcementStatus) + ' · Gói: ' + statusLabel(gh.manifestStatus));
-    if (gh.translationVersion) lines.push('Bản dịch: ' + gh.translationVersion + ' (' + variantLabel(gh.manifestVariant || state.config.translationVariant) + ')');
+    if (gh.translationVersion) lines.push('Bản dịch: ' + gh.translationVersion);
     text('github-state', lines.join('\n'));
 
-    text('github-summary', p.available ? ('Gói Android ' + (p.version || gh.translationVersion || '') + ' (' + pkgShort + ') sẵn sàng.') : (gh.message || 'Chưa đồng bộ GitHub.'));
-    text('app-version', 'v' + (state.app.versionName || '2.3.0') + ' (' + (state.app.versionCode || 37) + ')');
+    text('github-summary', p.available ? ('Gói Android ' + (p.version || gh.translationVersion || '') + ' sẵn sàng.') : (gh.message || 'Chưa đồng bộ GitHub.'));
+    text('app-version', 'v' + (state.app.versionName || '2.3.1') + ' (' + (state.app.versionCode || 38) + ')');
     text('update-state', state.update.message || 'Chưa kiểm tra bản mới.');
     $('install-update').hidden = !state.update.available && !state.update.downloaded;
     $('install-update').querySelector('span').textContent = state.update.downloaded ? 'Cài APK mới' : 'Tải bản cập nhật';

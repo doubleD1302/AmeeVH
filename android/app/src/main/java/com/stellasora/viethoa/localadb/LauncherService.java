@@ -178,8 +178,8 @@ public final class LauncherService extends Service {
   } catch (Exception e) {
    support = Store.obj("methods", new JSONArray());
   }
-  String appVer = "2.3.0";
-  long appCode = 37;
+  String appVer = "2.3.1";
+  long appCode = 38;
   try {
    PackageInfo pi = c.getPackageManager().getPackageInfo(Store.APP, 0);
    appVer = pi.versionName;
@@ -646,7 +646,7 @@ public final class LauncherService extends Service {
         && manifestSyncedAt > 0
         && SystemClock.elapsedRealtime() - manifestSyncedAt < 600000L) ? manifest : null;
       if (prefetched == null) {
-       progress("Đang đọc danh sách gói Android (" + Store.variantShortLabel(desiredVariant) + ")…", 2);
+       progress("Đang đọc danh sách gói Android…", 2);
        JSONObject rel = ch.freshRelease();
        prefetched = ch.androidManifest(rel);
        manifest = prefetched;
@@ -659,17 +659,16 @@ public final class LauncherService extends Service {
         gh.put("manifestSha256", prefetched.optString("manifest_sha256", ""));
         gh.remove("errorCode");
         gh.remove("errorReportId");
-        gh.put("message", "Đã đọc gói Android (" + Store.variantShortLabel(desiredVariant) + ") được kê khai.");
+        gh.put("message", "Đã đọc gói Android được kê khai.");
        }
       }
       JSONObject preRes = patcher.preload(ch, prefetched);
       refreshPayload();
-      String vShort = Store.variantShortLabel(preRes.optString("variant", desiredVariant));
       String ver = preRes.optString("version", "");
       long dl = preRes.optLong("downloadedBytes", 0L);
       String okPre = (dl == 0L)
-        ? ("Gói " + ver + " (" + vShort + ") đã tải sẵn đủ 100% trong máy. Khi cài chỉ cần bật Wi-Fi + Local ADB (không cần tải lại).")
-        : ("Đã tải sẵn 100% gói " + ver + " (" + vShort + ", " + DownloadNetworkRouter.formatBytes(dl) + ") vào máy! Khi cài chỉ cần bật Wi-Fi + Local ADB (không cần tải lại).");
+        ? ("Gói " + ver + " đã tải sẵn đủ 100% trong máy. Khi cài chỉ cần bật Wi-Fi + Local ADB (không cần tải lại).")
+        : ("Đã tải sẵn 100% gói " + ver + " (" + DownloadNetworkRouter.formatBytes(dl) + ") vào máy! Khi cài chỉ cần bật Wi-Fi + Local ADB (không cần tải lại).");
       DiagnosticLog.log(this, "preloadPayload", okPre);
       setMessage(okPre);
       break;
@@ -691,7 +690,7 @@ public final class LauncherService extends Service {
       String installedVar = Store.normalizeVariant(receipt.optString("translation_variant", desiredVariant));
       JSONObject adbClose = Store.autoDisableWirelessAdb(this) ? disableWirelessAdbCleanly("install") : null;
       String suffix = adbClose != null ? (" " + adbClose.optString("summary", "")) : "";
-      String okMsg = "Đã hoàn tất " + installedCount + " tệp Android (" + Store.variantShortLabel(installedVar) + ") và ghi biên bản." + suffix;
+      String okMsg = "Đã hoàn tất " + installedCount + " tệp Android và ghi biên bản." + suffix;
       DiagnosticLog.log(this, "install", okMsg);
       setMessage(okMsg);
       JSONObject postInstall = Store.obj(
@@ -713,8 +712,7 @@ public final class LauncherService extends Service {
      }
      case "verify": {
       JSONObject verified = patcher.verify();
-      String vShort = Store.variantShortLabel(verified.optString("variant", "default"));
-      String okMsg = "Đã đối chiếu " + verified.getInt("files") + " tệp của bản dịch " + verified.getString("version") + " (" + vShort + ").";
+      String okMsg = "Đã đối chiếu " + verified.getInt("files") + " tệp của bản dịch " + verified.getString("version") + ".";
       DiagnosticLog.log(this, "verify", okMsg);
       setMessage(okMsg);
       break;
@@ -1091,8 +1089,7 @@ public final class LauncherService extends Service {
  }
 
  static boolean computeVariantSwitch(boolean available, boolean receiptPresent, boolean receiptStale, String manifestVariant, String installedVariant) {
-  return available && receiptPresent && !receiptStale
-    && !Store.normalizeVariant(manifestVariant).equals(Store.normalizeVariant(installedVariant));
+  return false;
  }
 
  private void saveSettings(JSONObject input) throws Exception {

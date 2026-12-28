@@ -558,11 +558,6 @@ class NetworkService:
             raise InstallerError("Chưa đọc được bản phát hành trực tuyến.", "RELEASE_UNAVAILABLE")
         if manifest_url:
             asset = next((a for a in release["assets"] if a["browser_download_url"] == manifest_url), None)
-        elif norm_variant == "h2so4":
-            matches = [a for a in release["assets"] if a["name"] in ("patch_manifest_h2so4.json",)]
-            asset = matches[0] if matches else None
-            if not asset:
-                raise InstallerError("Bản phát hành chưa có bảng kê Bản H2SO4 (patch_manifest_h2so4.json).", "MANIFEST_MISSING")
         else:
             matches = [a for a in release["assets"] if a["name"] in ("patch_manifest.json", "stella_patch_manifest.json")]
             asset = matches[0] if matches else None
@@ -716,8 +711,6 @@ class NetworkService:
             )
             try:
                 raw, binding = self._invoke_manifest_for_release(release, manifest_url, norm_variant)
-                if not manifest_url and norm_variant == "h2so4" and isinstance(raw, dict) and "translation_variant" not in raw:
-                    raw = {**raw, "translation_variant": "h2so4"}
                 manifest = self._windows_manifest(raw)
                 resolved_variant = normalize_translation_variant(manifest.get("translation_variant", norm_variant))
                 translation_version = manifest["version"]
@@ -1075,8 +1068,6 @@ class NetworkService:
                 raise
             release = None
         raw, binding = self._invoke_manifest_for_release(release, manifest_url, norm_variant)
-        if not manifest_url and norm_variant == "h2so4" and isinstance(raw, dict) and "translation_variant" not in raw:
-            raw = {**raw, "translation_variant": "h2so4"}
         manifest = self._windows_manifest(raw)
         stage = Path(cache_root) / ("payload_" + uuid.uuid4().hex)
         stage.mkdir(parents=True)

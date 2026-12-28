@@ -367,28 +367,6 @@ class SettingsScreen(QWidget):
         pp_lay.addLayout(pp_input_row)
         left_lay.addWidget(row_pp)
 
-        # Translation variant selector (Bản chuẩn AmeeVH <-> Bản H2SO4)
-        row_tv, tv_lay = self._make_form_row(self.left_col)
-        tv_lay.addWidget(self._make_field_label("Bản dịch Việt hoá", row_tv))
-        self.variant_segmented = _SegmentedControl(
-            [
-                ("default", TRANSLATION_VARIANT_LABELS["default"]),
-                ("h2so4", TRANSLATION_VARIANT_LABELS["h2so4"]),
-            ],
-            initial="default",
-            parent=row_tv,
-        )
-        tv_lay.addWidget(self.variant_segmented)
-        tv_hint = QLabel(
-            nfc("Có thể chuyển đổi qua lại tức thì ngay trên màn hình Tổng quan."),
-            row_tv,
-        )
-        tv_hint.setFont(ui_font(FS_CAPTION, 400))
-        tv_hint.setWordWrap(True)
-        tv_hint.setStyleSheet(f"color: {p.SLATE_MUTED}; background: transparent;")
-        tv_lay.addWidget(tv_hint)
-        left_lay.addWidget(row_tv)
-
         self.chk_auto_detect, row_ad = self._make_switch_row(
             "Tự tìm bản cài Yostar / Steam khi mở launcher", parent=self.left_col
         )
@@ -854,11 +832,7 @@ class SettingsScreen(QWidget):
         self.game_path_input.setText(nfc(str(path or "")))
 
     def set_translation_variant(self, variant: str) -> None:
-        self._loading_ui = True
-        try:
-            self.variant_segmented.set_value(normalize_translation_variant(variant), emit=False)
-        finally:
-            self._loading_ui = False
+        return
 
     def set_bg_frame(self, frame: BackgroundFrame | None) -> None:
         if frame is None:
@@ -887,10 +861,6 @@ class SettingsScreen(QWidget):
 
             self.game_path_input.setText(nfc(str(cfg.get("game_path") or "")))
             self.payload_path_input.setText(nfc(str(cfg.get("payload_path") or "")))
-            self.variant_segmented.set_value(
-                normalize_translation_variant(cfg.get("translation_variant")),
-                emit=False,
-            )
             self.chk_auto_detect.setChecked(bool(cfg.get("auto_detect_game", True)))
             self.chk_desktop_shortcut.setChecked(bool(cfg.get("create_desktop_shortcut", True)))
             self.github_repo_input.setText(nfc(str(cfg.get("github_repo") or DEFAULT_GITHUB_REPO)))
@@ -923,7 +893,6 @@ class SettingsScreen(QWidget):
                 self.btn_browse_game,
                 self.btn_browse_payload,
                 self.btn_clear_payload,
-                self.variant_segmented,
                 self.chk_auto_detect,
                 self.chk_desktop_shortcut,
                 self.github_repo_input,
@@ -1081,10 +1050,6 @@ class SettingsScreen(QWidget):
         self._loading_ui = True
         try:
             self.payload_path_input.setText(nfc(str(DEFAULT_CONFIG.get("payload_path", ""))))
-            self.variant_segmented.set_value(
-                normalize_translation_variant(DEFAULT_CONFIG["translation_variant"]),
-                emit=False,
-            )
             self.chk_auto_detect.setChecked(bool(DEFAULT_CONFIG["auto_detect_game"]))
             self.chk_desktop_shortcut.setChecked(bool(DEFAULT_CONFIG["create_desktop_shortcut"]))
             self.github_repo_input.setText(nfc(DEFAULT_GITHUB_REPO))
@@ -1118,7 +1083,7 @@ class SettingsScreen(QWidget):
         return {
             "game_path": self.game_path_input.text().strip(),
             "payload_path": self.payload_path_input.text().strip(),
-            "translation_variant": normalize_translation_variant(self.variant_segmented.value()),
+            "translation_variant": "default",
             "auto_detect_game": self.chk_auto_detect.isChecked(),
             "create_desktop_shortcut": self.chk_desktop_shortcut.isChecked(),
             "github_repo": self.github_repo_input.text().strip(),
