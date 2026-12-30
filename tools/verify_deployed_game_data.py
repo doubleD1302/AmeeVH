@@ -41,6 +41,8 @@ EXPECTED_UITEXT = {
     "UIText.AutoDecision_PlanDefaultName.1": "Exploration Plan",
     "UIText.AutoDecision_DefualtPresetName.1": "Unnamed Plan",
     "UIText.Plot_Index.1": "Hồi {0}",
+    "UIText.Infinity_Diff.1": "D%s",
+    "UIText.CharacterRelation_Base_Info.1": "Thông tin",
 }
 
 EXPECTED_CHARGEM = {
@@ -56,9 +58,9 @@ EXPECTED_MANGA = {
 
 EXPECTED_ITEMS = {
     "Item.103.1": "Amber",
-    "Item.158.1": "Snowish Laru",
-    "Item.162.1": "Firstlight Noya",
-    "Item.166.1": "Snowish Nazuna",
+    "Item.158.1": "Laru Tuyết\xa0Nguyện",
+    "Item.162.1": "Noya Khởi\xa0Nguyên",
+    "Item.166.1": "Nazuna Tuyết\xa0Nguyện",
     "Item.1030.2": "Dùng để kích hoạt Tài năng của Tuần du giả.",
 }
 
