@@ -5,8 +5,8 @@
   "releaseName": "2.3.1",
   "htmlUrl": "https://github.com/doubleD1302/AmeeVH/releases/tag/v2.3.1",
   "publishedAt": "2026-12-28T16:09:33Z",
-  "lastUpdatedAt": "2026-12-30T13:16:01Z",
-  "syncedAt": "2026-12-30T13:18:46.433Z",
+  "lastUpdatedAt": "2026-12-31T10:13:36Z",
+  "syncedAt": "2026-12-31T10:14:36.780Z",
   "releaseBody": "- Hợp nhất AmeeVH và H2SO4 thành một bản Việt hóa chính thức duy nhất cho Stella Sora 2.3.0 trên Windows và Android.\n- Cập nhật toàn bộ bảng dữ liệu, lời thoại và cốt truyện mới nhất từ nhóm dịch; giữ nguyên bộ ảnh giao diện Việt hóa của AmeeVH.\n- Gỡ tùy chọn chia hai phiên bản trên Launcher Windows và Android; tự động chuyển đổi cấu hình cũ khi cập nhật.",
   "displayVersion": "2.3.1",
   "windows": {
@@ -18,7 +18,7 @@
     "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora-Windows_v2.3.1.exe",
     "size": 46652456,
     "sha256": "d6082493262b4f1dd06a59153fad4cf46dccfdd2f928e86a229fb94684e182b2",
-    "downloadCount": 14,
+    "downloadCount": 20,
     "updatedAt": "2026-12-28T16:06:23Z",
     "manifestVerified": true,
     "supplementalPacks": [
@@ -26,28 +26,28 @@
         "label": "Bảng dữ liệu & Kỹ năng (data.arcx)",
         "fileName": "data_patched_vi.arcx",
         "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/data_patched_vi.arcx",
-        "size": 26570214,
-        "sha256": "bd4a81aef41a94b4450cbad21e91635cffaae0aa57f30b8b76affd697d4180fa",
+        "size": 26577756,
+        "sha256": "4af4a1054a43287d57d6c6817c3811b4744c3f8e9f4a922f730d243c08f66bca",
         "downloadCount": 0,
-        "updatedAt": "2026-12-30T13:14:51Z"
+        "updatedAt": "2026-12-31T10:12:31Z"
       },
       {
         "label": "Kịch bản Cốt truyện Light Novel (lua.arcx)",
         "fileName": "lua_patched_vi.arcx",
         "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/lua_patched_vi.arcx",
-        "size": 75941658,
-        "sha256": "4c0f97cd196afc6d6e84620d993abb175f8ebcc08a8cfe4cdc03e65d7d0286d6",
+        "size": 75942516,
+        "sha256": "d143aa62c1affe0a2d88b511f12af5fc29fcf52a3dc2cdbc0b1f58655fcb0b32",
         "downloadCount": 0,
-        "updatedAt": "2026-12-30T13:16:01Z"
+        "updatedAt": "2026-12-31T10:12:48Z"
       },
       {
         "label": "Gói ảnh giao diện Việt hóa PC (.zip)",
         "fileName": "StellaSora_AssetBundles_VI.zip",
         "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora_AssetBundles_VI.zip",
-        "size": 116448858,
-        "sha256": "95facfb15b820fdb7997d62716a2752dcbff06581d8a499634f122e6405e2910",
-        "downloadCount": 9,
-        "updatedAt": "2026-12-28T16:07:03Z"
+        "size": 116448233,
+        "sha256": "0ec2f43d14afcd46e2b2a384ef8ea9551a5dc01d4085b8e6fc95b4fad678d300",
+        "downloadCount": 0,
+        "updatedAt": "2026-12-31T10:13:20Z"
       }
     ]
   },
@@ -61,7 +61,7 @@
     "size": 15297349,
     "sha256": "7b998cb5f888b7b5d164153b68ca1e31a6ee0014acd1ccac1b32b8aa1d8d0025",
     "signingCertSha256": "21a38b89d9a315aee7028d25324fe4fd30ff40c97d4708310ae43ba670d74cd2",
-    "downloadCount": 13,
+    "downloadCount": 26,
     "updatedAt": "2026-12-28T16:06:28Z",
     "manifestVerified": true,
     "supplementalPacks": [
@@ -69,14 +69,21 @@
         "label": "Gói ảnh giao diện Việt hóa Android (.zip)",
         "fileName": "StellaSora_Android_AssetBundles_VI.zip",
         "downloadUrl": "https://github.com/doubleD1302/AmeeVH/releases/download/v2.3.1/StellaSora_Android_AssetBundles_VI.zip",
-        "size": 90827130,
-        "sha256": "a35c79031265c7e74caa253e6b5463c4708f4e96308fd09a3a24516ff5b82f55",
-        "downloadCount": 3,
-        "updatedAt": "2026-12-28T16:07:47Z"
+        "size": 90826079,
+        "sha256": "1d2876fa0e1f689eb7421f3d50001a7c4ac00c764874691cc48cccab89e2a837",
+        "downloadCount": 0,
+        "updatedAt": "2026-12-31T10:13:36Z"
       }
     ]
   },
   "announcements": [
+    {
+      "id": "NOTIF-062",
+      "date": "2026-12-31",
+      "title": "Bản cập nhật Việt hóa v2.3.3: Hỗ trợ Stella Sora 2.3.1",
+      "type": "release",
+      "content": "Cập nhật gói Việt hóa hỗ trợ Stella Sora 2.3.1 trên Windows và Android: đồng bộ 16 bảng dữ liệu và 8 script hệ thống mới của game, Việt hóa kỹ năng Trùm và giao diện Tạo Bản ghi mới, chuẩn hóa tiêu đề cốt truyện và dựng lại gói ảnh giao diện 2.3.1. Mở Launcher và bấm Cập nhật / Cài đặt bản dịch để tải về."
+    },
     {
       "id": "NOTIF-061",
       "date": "2026-12-30",
@@ -125,17 +132,10 @@
       "title": "Bản cập nhật v2.2.0: Việt hóa Stella Sora 2.2.0 & Chuyển đổi 2 bản dịch (AmeeVH / H2SO4)",
       "type": "release",
       "content": "Phát hành gói Việt hóa đầy đủ cho Stella Sora 2.2.0 cùng Launcher Windows EXE và Android APK v2.2.0:\n• Cập nhật dữ liệu bảng, cốt truyện sự kiện mới, nhân vật Kaede và 42 ảnh giao diện tiếng Việt cho bản game 2.2.0.\n• Tích hợp song song 2 bản Việt hóa 2.2.0: Bản chuẩn (AmeeVH) và Bản H2SO4; chọn và chuyển đổi qua lại trực tiếp ngay trên màn hình chính hoặc Cài đặt của cả 2 Launcher mà không cần tải lại gói ảnh chung.\n• Mở Launcher PC hoặc Android để tự động cập nhật ứng dụng lên v2.2.0 rồi cài đặt hoặc chuyển đổi bản dịch mong muốn."
-    },
-    {
-      "id": "NOTIF-054",
-      "date": "2026-12-04",
-      "title": "Cập nhật Việt hóa cộng đồng v2.1.10 (04/12): Sự kiện Karin & Thời Báo Nova #19",
-      "type": "release",
-      "content": "Cập nhật gói thoại Việt hóa (lua.arcx) từ các đóng góp đã duyệt trên Trạm Việt Hóa:\n• Hoàn thiện toàn bộ cốt truyện Sự kiện Karin (STev_11_02 đến STev_11_09, 115 câu sửa) của dịch giả Crim.\n• Hiệu đính trọn bộ 3 phần Thời Báo Nova #19 — Rạng rỡ hơn đá quý (STsp_19_01 đến STsp_19_03) và mở đầu Chương 3 (STm03_00_a) của dịch giả Antithesis, đã qua rà soát chính tả và thuật ngữ.\n• Mở Launcher PC hoặc Android rồi bấm Cập nhật / Cài đặt bản dịch để tải gói thoại mới nhất (giữ nguyên dữ liệu kỹ năng, đĩa nhạc, giao diện và bản Launcher v2.1.10)."
     }
   ],
   "stats": {
-    "clientGameVersion": "2.3.0",
+    "clientGameVersion": "2.3.1",
     "tableStrings": 48562,
     "storyDialogues": 40093,
     "totalStrings": 88655,
